@@ -5,7 +5,6 @@ export const SESSION_EXPIRED_EVENT = "floxflix:session-expired";
 
 const baseURL = `${env.VITE_STREAMAPI_URL}${env.VITE_STREAMAPI_PREFIX}`;
 
-/** Endpoints where a 401 means "bad credentials", not "expired session". */
 const NO_REFRESH_PATHS = ["/auth/login", "/auth/register", "/auth/token/refresh"];
 
 type RetriableRequest = InternalAxiosRequestConfig & { _retried?: boolean };

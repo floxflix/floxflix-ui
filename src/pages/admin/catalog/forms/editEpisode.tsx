@@ -1,76 +1,131 @@
-import { Col, Divider, Form, Input, InputNumber, Modal, notification, Row, Select, TimePicker } from "antd";
-import React, { useCallback, useEffect } from "react";
-import dayjs from "dayjs";
+import { Col, Divider, Form, Input, InputNumber, Modal, notification, Row, TimePicker } from "antd";
+import React, { useCallback, useEffect, useState } from "react";
+import axios from "axios";
+import dayjs, { Dayjs } from "dayjs";
 import customParseFormat from "dayjs/plugin/customParseFormat";
-import { CatalogController } from "../../../../controllers";
+import { CatalogController, UpdateEpisodeRequest } from "../../../../controllers";
 
 dayjs.extend(customParseFormat);
+
+export interface EditableEpisodeData {
+    uuid: string;
+    season: number;
+    episode: number;
+    title?: string;
+    skip_intro_display_message?: string;
+    intro_start_time?: string;
+    intro_end_time?: string;
+    next_episode_time?: string;
+}
+
+interface EpisodeFormValues {
+    title: string;
+    season: number;
+    episode: number;
+    skip_intro_display_message?: string;
+    intro_start_time?: Dayjs | null;
+    intro_end_time?: Dayjs | null;
+    next_episode_time?: Dayjs | null;
+}
 
 interface ModalFormProps {
     title: string;
     open: boolean;
-    data: any;
+    data: EditableEpisodeData | null;
     okText: string;
     cancelText: string;
     setOpen: (open: boolean) => void;
-    setRefresh: (refresh: boolean) => void;
+    onSaved: () => void;
 }
 
 const catalogCtrl = new CatalogController();
 
-const toDayjs = (time?: string) => time ? dayjs(time, 'HH:mm:ss') : undefined;
-const toTimeString = (time?: dayjs.Dayjs) => time ? time.format('HH:mm:ss') : null;
+const toDayjs = (time?: string): Dayjs | null => {
+    if (!time) return null;
+    const parsed = dayjs(time, "HH:mm:ss");
+    return parsed.isValid() ? parsed : null;
+};
 
-export const EpisodeForm: React.FC<ModalFormProps> = ({ title, data, open, setOpen, okText, cancelText, setRefresh }) => {
-    const [form] = Form.useForm();
-    const [submit, setSubmit] = React.useState(false);
+const toTimeString = (time?: Dayjs | null): string | undefined =>
+    time ? time.format("HH:mm:ss") : undefined;
+
+export const EpisodeForm: React.FC<ModalFormProps> = ({
+    title,
+    data,
+    open,
+    setOpen,
+    okText,
+    cancelText,
+    onSaved,
+}) => {
+    const [form] = Form.useForm<EpisodeFormValues>();
+    const [submitting, setSubmitting] = useState(false);
 
     useEffect(() => {
-        if (!open) return;
+        if (!open || !data) return;
         form.resetFields();
         form.setFieldsValue({
-            ...data,
-            intro_start_time: toDayjs(data?.intro_start_time),
-            intro_end_time: toDayjs(data?.intro_end_time),
-            next_episode_time: toDayjs(data?.next_episode_time),
+            title: data.title || "",
+            season: data.season,
+            episode: data.episode,
+            skip_intro_display_message: data.skip_intro_display_message || "",
+            intro_start_time: toDayjs(data.intro_start_time),
+            intro_end_time: toDayjs(data.intro_end_time),
+            next_episode_time: toDayjs(data.next_episode_time),
         });
-    }, [data, open])
+    }, [data, open, form]);
 
-    const onSave = useCallback(async (values: any) => {
+    const onSave = useCallback(async (values: EpisodeFormValues) => {
+        if (!data) return;
+
+        const payload: UpdateEpisodeRequest = {};
+        if (values.title?.trim()) {
+            payload.title = values.title.trim();
+        }
+        if (values.skip_intro_display_message?.trim()) {
+            payload.skip_intro_display_message = values.skip_intro_display_message.trim();
+        }
+        const introStart = toTimeString(values.intro_start_time);
+        const introEnd = toTimeString(values.intro_end_time);
+        const nextEp = toTimeString(values.next_episode_time);
+        if (introStart) payload.intro_start_time = introStart;
+        if (introEnd) payload.intro_end_time = introEnd;
+        if (nextEp) payload.next_episode_time = nextEp;
+
         try {
-            setSubmit(true);
-            await catalogCtrl.updateEpisode(data.uuid, data.season, data.episode, {
-                ...values,
-                intro_start_time: toTimeString(values.intro_start_time),
-                intro_end_time: toTimeString(values.intro_end_time),
-                next_episode_time: toTimeString(values.next_episode_time),
-            });
-            notification.success({ message: 'Episode updated successfully' });
+            setSubmitting(true);
+            await catalogCtrl.updateEpisode(data.uuid, data.season, data.episode, payload);
+            notification.success({ message: "Episode updated successfully" });
             setOpen(false);
-            setRefresh(true);
-        } catch (error: any) {
+            onSaved();
+        } catch (error) {
+            const errorMsg = axios.isAxiosError(error)
+                ? error.response?.data?.message
+                : error instanceof Error
+                    ? error.message
+                    : undefined;
             notification.error({
-                message: 'Failed to update episode',
-                description: error?.response?.data?.message ?? error?.message,
+                message: "Failed to update episode",
+                description: errorMsg || "Please try again.",
             });
         } finally {
-            setSubmit(false);
+            setSubmitting(false);
         }
-    }, [data, setOpen, setRefresh]);
+    }, [data, setOpen, onSaved]);
 
     return (
         <Modal
             title={data?.season && data?.episode ? `${title} — S${data.season}E${data.episode}` : title}
             open={open}
             onCancel={() => setOpen(false)}
-            width={720}
+            width={680}
             okText={okText}
             cancelText={cancelText}
             maskClosable={false}
-            okButtonProps={{ autoFocus: true, htmlType: 'submit', loading: submit }}
-            cancelButtonProps={{ disabled: submit }}
+            okButtonProps={{ autoFocus: true, htmlType: "submit", loading: submitting }}
+            cancelButtonProps={{ disabled: submitting }}
             modalRender={(dom) => (
-                <Form
+                <Form<EpisodeFormValues>
                     form={form}
                     layout="vertical"
                     name="episodeForm"
@@ -86,37 +141,25 @@ export const EpisodeForm: React.FC<ModalFormProps> = ({ title, data, open, setOp
                     <Form.Item
                         name="title"
                         label="Title"
-                        rules={[{ required: true, message: 'Please input the title!' }]}
+                        rules={[{ required: true, whitespace: true, message: "Please input the title!" }]}
                     >
                         <Input placeholder="Episode title" />
                     </Form.Item>
                 </Col>
                 <Col span={6}>
-                    <Form.Item
-                        name="season"
-                        label="Season"
-                        rules={[
-                            { required: true, message: 'Season required!' },
-                            { type: 'number', min: 1 }
-                        ]}
-                    >
-                        <InputNumber min={1} precision={0} style={{ width: '100%' }} />
+                    <Form.Item name="season" label="Season">
+                        <InputNumber min={1} precision={0} style={{ width: "100%" }} disabled />
                     </Form.Item>
                 </Col>
                 <Col span={6}>
-                    <Form.Item
-                        name="episode"
-                        label="Episode"
-                        rules={[
-                            { required: true, message: 'Episode required!' },
-                            { type: 'number', min: 1 }
-                        ]}
-                    >
-                        <InputNumber min={1} precision={0} style={{ width: '100%' }} />
+                    <Form.Item name="episode" label="Episode">
+                        <InputNumber min={1} precision={0} style={{ width: "100%" }} disabled />
                     </Form.Item>
                 </Col>
             </Row>
-            <Divider orientation="left" orientationMargin={0} plain>Playback</Divider>
+            <Divider orientation="left" orientationMargin={0} plain>
+                Playback
+            </Divider>
             <Row gutter={16}>
                 <Col span={8}>
                     <Form.Item
@@ -127,7 +170,7 @@ export const EpisodeForm: React.FC<ModalFormProps> = ({ title, data, open, setOp
                         <TimePicker
                             showNow={false}
                             format="HH:mm:ss"
-                            style={{ width: '100%' }}
+                            style={{ width: "100%" }}
                         />
                     </Form.Item>
                 </Col>
@@ -139,12 +182,15 @@ export const EpisodeForm: React.FC<ModalFormProps> = ({ title, data, open, setOp
                         dependencies={["intro_start_time"]}
                         rules={[
                             ({ getFieldValue }) => ({
-                                validator(_, value) {
-                                    if (!value || !getFieldValue("intro_start_time")) {
+                                validator(_, value?: Dayjs | null) {
+                                    const start: Dayjs | null | undefined = getFieldValue("intro_start_time");
+                                    if (!value || !start) {
                                         return Promise.resolve();
                                     }
-                                    if (value.isBefore(getFieldValue("intro_start_time"))) {
-                                        return Promise.reject(new Error("End time must be after start time!"));
+                                    if (value.isBefore(start)) {
+                                        return Promise.reject(
+                                            new Error("End time must be after start time!")
+                                        );
                                     }
                                     return Promise.resolve();
                                 },
@@ -154,7 +200,7 @@ export const EpisodeForm: React.FC<ModalFormProps> = ({ title, data, open, setOp
                         <TimePicker
                             showNow={false}
                             format="HH:mm:ss"
-                            style={{ width: '100%' }}
+                            style={{ width: "100%" }}
                         />
                     </Form.Item>
                 </Col>
@@ -167,7 +213,7 @@ export const EpisodeForm: React.FC<ModalFormProps> = ({ title, data, open, setOp
                         <TimePicker
                             showNow={false}
                             format="HH:mm:ss"
-                            style={{ width: '100%' }}
+                            style={{ width: "100%" }}
                         />
                     </Form.Item>
                 </Col>
@@ -179,26 +225,6 @@ export const EpisodeForm: React.FC<ModalFormProps> = ({ title, data, open, setOp
             >
                 <Input placeholder="Skip Intro" autoComplete="off" />
             </Form.Item>
-            <Divider orientation="left" orientationMargin={0} plain>Details</Divider>
-            <Form.Item name="cast" label="Cast">
-                <Select
-                    mode="tags"
-                    placeholder="Add cast members"
-                    allowClear
-                />
-            </Form.Item>
-            <Form.Item
-                name="description"
-                label="Description"
-                rules={[{ max: 500, message: "Description cannot exceed 500 characters" }]}
-            >
-                <Input.TextArea
-                    rows={4}
-                    placeholder="Enter episode description"
-                    showCount
-                    maxLength={500}
-                />
-            </Form.Item>
         </Modal>
     );
-}
+};

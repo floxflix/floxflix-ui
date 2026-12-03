@@ -1,106 +1,145 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { DeleteOutlined, EditOutlined, PlusSquareOutlined, ReloadOutlined } from "@ant-design/icons";
+import { DeleteOutlined, EditOutlined, PlusSquareOutlined, ReloadOutlined, UserOutlined } from "@ant-design/icons";
 import { MainBlock, SearchTable } from "../../../components";
-import { Button, message, Modal, Space, Tag, Tooltip } from "antd";
+import { Avatar, Button, message, Modal, Space, Tag, Tooltip } from "antd";
+import type { ColumnsType } from "antd/es/table";
 import { Link } from "react-router-dom";
-import { UsersController } from "../../../controllers";
+import axios from "axios";
+import dayjs from "dayjs";
+import { User, UsersController } from "../../../controllers";
+
+interface UserRow extends User {
+    key: string;
+}
+
+const usersCtrl = new UsersController();
 
 export const UsersList: React.FC = () => {
-    const usersCtrl = new UsersController();
-    const [dataSource, setDataSource] = useState<any[]>([]);
-    const [refresh, setRefresh] = useState<boolean>(false);
-    const fetchUsers = async () => {
+    const [dataSource, setDataSource] = useState<UserRow[]>([]);
+    const [loading, setLoading] = useState<boolean>(false);
+
+    const fetchUsers = useCallback(async () => {
+        setLoading(true);
         try {
-            const users = await usersCtrl.listUsers();
-            setDataSource(users.data.map((item: any) => ({
+            const response = await usersCtrl.listUsers();
+            const users = Array.isArray(response.data) ? response.data : [];
+            setDataSource(users.map((item) => ({
                 ...item,
-                key: item.id
+                key: item.id,
             })));
         } catch (error) {
-            console.error("Failed to fetch catalog:", error);
+            console.error("Failed to fetch users:", error);
+            const errorMsg = axios.isAxiosError(error)
+                ? error.response?.data?.message
+                : undefined;
+            message.error(errorMsg || "Failed to fetch users");
+        } finally {
+            setLoading(false);
         }
-    };
+    }, []);
 
-    const handleDelete = useCallback((record: any) => {
+    const handleDelete = useCallback((record: UserRow) => {
         Modal.confirm({
-            title: `Delete Client`,
+            title: "Delete User",
             content: <span>Are you sure you want to delete user <b>{record.username}</b>?</span>,
+            okText: "Delete",
+            okButtonProps: { danger: true },
             onOk: async () => {
                 try {
                     const response = await usersCtrl.deleteUser(record.id);
                     if (response.status === 200) {
                         message.success(`User ${record.username} deleted successfully`);
-                        setRefresh(true);
+                        await fetchUsers();
                     } else {
                         message.error(`Error deleting user ${record.username}`);
                     }
                 } catch (error) {
-                    message.error(`Error deleting user ${record.username}`);
+                    const errorMsg = axios.isAxiosError(error)
+                        ? error.response?.data?.message
+                        : undefined;
+                    message.error(errorMsg || `Error deleting user ${record.username}`);
                 }
-            }
+            },
         });
-    }, [usersCtrl]);
+    }, [fetchUsers]);
 
     useEffect(() => {
         fetchUsers();
-    }, [refresh]);
+    }, [fetchUsers]);
 
-    const columns = [
+    const columns: ColumnsType<UserRow> = [
         {
-            title: 'ID',
-            dataIndex: 'id',
-            key: 'id',
+            title: "ID",
+            dataIndex: "id",
+            key: "id",
         },
         {
-            title: 'Username',
-            dataIndex: 'username',
-            key: 'username',
-        },
-        {
-            title: 'Email',
-            dataIndex: 'email',
-            key: 'email',
-        },
-        {
-            title: 'Privileges',
-            dataIndex: 'privileges',
-            key: 'privileges',
-            render: (privileges: any) => (
-                privileges.map((privilege: string) => (
-                    <Tag color="cyan">{privilege}</Tag>
-                ))
-            )
-        },
-        {
-            title: 'Role',
-            dataIndex: 'role',
-            key: 'role',
-            render: (role: string) => (
-                <Tag color="gold">{role || "user"}</Tag>
-            )
-        },
-        {
-            title: 'Action',
-            key: 'action',
-            render: (_: any, record: any) => (
+            title: "Username",
+            dataIndex: "username",
+            key: "username",
+            render: (username: string, record: UserRow) => (
                 <Space>
-                    {record.type === "tvshow" && (
-                        <Tooltip title="Add">
-                            <Link to={`/add`}>
-                                <Button
-                                    type="default"
-                                    icon={<PlusSquareOutlined />}
-                                    size="small"
-                                />
-                            </Link>
-                        </Tooltip>
-                    )}
+                    <Avatar
+                        size="small"
+                        src={record.avatar || undefined}
+                        icon={<UserOutlined />}
+                    />
+                    <span>{username}</span>
+                </Space>
+            ),
+        },
+        {
+            title: "Email",
+            dataIndex: "email",
+            key: "email",
+        },
+        {
+            title: "Privileges",
+            dataIndex: "privileges",
+            key: "privileges",
+            render: (privileges?: string[]) => (
+                <Space size={[4, 4]} wrap style={{ maxWidth: 240 }}>
+                    {(privileges || []).map((privilege) => (
+                        <Tag key={privilege} color="cyan" style={{ marginInlineEnd: 0 }}>
+                            {privilege}
+                        </Tag>
+                    ))}
+                </Space>
+            ),
+        },
+        {
+            title: "Role",
+            dataIndex: "role",
+            key: "role",
+            render: (role?: string) => {
+                const displayRole = role || "user";
+                return (
+                    <Tag color={displayRole === "admin" ? "purple" : "gold"}>
+                        {displayRole}
+                    </Tag>
+                );
+            },
+        },
+        {
+            title: "Created",
+            dataIndex: "created_at",
+            key: "created_at",
+            render: (createdAt?: string) =>
+                createdAt ? dayjs(createdAt).format("YYYY-MM-DD") : "-",
+        },
+        {
+            title: "Action",
+            key: "action",
+            render: (_, record) => (
+                <Space>
                     <Tooltip title="Edit">
-                        <Button
-                            type="default"
-                            size="small"
-                            icon={<EditOutlined />}
-                        />
+                        <Link to={`/dashboard/users/edit/${record.id}`}>
+                            <Button
+                                type="default"
+                                size="small"
+                                icon={<EditOutlined />}
+                            />
+                        </Link>
                     </Tooltip>
                     <Tooltip title="Delete">
                         <Button
@@ -113,16 +152,31 @@ export const UsersList: React.FC = () => {
                     </Tooltip>
                 </Space>
             ),
-        }
+        },
     ];
+
     return (
-        <MainBlock title="Users" button={
-            <Space>
-                <Link to="/dashboard/users/add"><Button type="primary" size="middle" icon={<PlusSquareOutlined />}>Add</Button></Link>
-                <Button type="default" size="middle" icon={<ReloadOutlined />} onClick={() => setRefresh(!refresh)} />
-            </Space>
-        }>
+        <MainBlock
+            title="Users"
+            loading={loading}
+            button={
+                <Space>
+                    <Link to="/dashboard/users/add">
+                        <Button type="primary" size="middle" icon={<PlusSquareOutlined />}>
+                            Add
+                        </Button>
+                    </Link>
+                    <Button
+                        type="default"
+                        size="middle"
+                        icon={<ReloadOutlined />}
+                        onClick={fetchUsers}
+                        loading={loading}
+                    />
+                </Space>
+            }
+        >
             <SearchTable columns={columns} dataSource={dataSource} />
         </MainBlock>
-    )
-}
+    );
+};

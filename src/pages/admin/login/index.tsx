@@ -1,12 +1,13 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Form, Input, Button, Layout, Grid, theme, Typography, Card, Space, notification, ConfigProvider } from 'antd';
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import FloxFlix from '../../../assets/floxflix.png';
 import { Content } from 'antd/es/layout/layout';
 import { useAuth } from '../../../components/authentication/authProvider';
 import { useTheme } from '../../../components/theme/themeProvider';
 import { lightTheme, darkTheme } from '../../../components/theme/themeConfig';
 import { MoonOutlined, SunOutlined } from '@ant-design/icons';
+import LoadingPage from '../loading';
 
 const { useToken } = theme;
 const { useBreakpoint } = Grid;
@@ -17,23 +18,21 @@ const LoginForm: React.FC = () => {
     const { Text } = Typography;
     const auth = useAuth();
     const [form] = Form.useForm();
+    const [submitting, setSubmitting] = useState(false);
     const { mode, toggleTheme } = useTheme();
 
     const onFinish = async (values: any, role: string) => {
         try {
+            setSubmitting(true);
             await auth.login(values.username, values.password, role);
         } catch (error: any) {
             notification.error({
                 message: "Login failed.",
                 description: "Please check your credentials."
             });
+        } finally {
+            setSubmitting(false);
         }
-    };
-
-    const handleViewerLogin = () => {
-        form.validateFields().then((values) => {
-            onFinish(values, 'viewer');
-        });
     };
 
     const handleAdminLogin = () => {
@@ -41,6 +40,14 @@ const LoginForm: React.FC = () => {
             onFinish(values, 'admin');
         });
     };
+
+    if (auth.isLoading && !submitting) {
+        return <LoadingPage />;
+    }
+
+    if (auth.isAuthenticated) {
+        return <Navigate to={auth.userRole === 'admin' ? '/dashboard/home' : '/'} replace />;
+    }
 
     const themeConfig = mode === 'dark' ? darkTheme : lightTheme;
 
@@ -59,13 +66,13 @@ const LoginForm: React.FC = () => {
                 mode={mode}
                 toggleTheme={toggleTheme}
                 handleAdminLogin={handleAdminLogin}
-                handleViewerLogin={handleViewerLogin}
+                submitting={submitting}
             />
         </ConfigProvider>
     );
 };
 
-const LoginContent: React.FC<any> = ({ screens, form, mode, toggleTheme, handleAdminLogin, handleViewerLogin }) => {
+const LoginContent: React.FC<any> = ({ screens, form, mode, toggleTheme, handleAdminLogin, submitting }) => {
     const { token } = theme.useToken();
     const { Text } = Typography;
 
@@ -146,21 +153,14 @@ const LoginContent: React.FC<any> = ({ screens, form, mode, toggleTheme, handleA
                             <Space direction="vertical" style={{ width: "100%" }}>
                                 <Button
                                     block={true}
+                                    htmlType="submit"
                                     type="primary"
                                     size="large"
+                                    loading={submitting}
                                     onClick={handleAdminLogin}
                                     style={{ marginBottom: `${token.paddingXS}px`, height: 44 }}
                                 >
-                                    Login as Admin
-                                </Button>
-                                <Button
-                                    block={true}
-                                    type="default"
-                                    size="large"
-                                    onClick={handleViewerLogin}
-                                    style={{ height: 44 }}
-                                >
-                                    Login as Viewer
+                                    Login
                                 </Button>
                             </Space>
                         </Form.Item>

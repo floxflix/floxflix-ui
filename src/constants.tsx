@@ -3,7 +3,7 @@ import { Home } from './pages/admin/home';
 import { CatalogCreate, CatalogList, CatalogView } from './pages/admin/catalog';
 import { GenresList } from './pages/admin/genres';
 import { CastList } from './pages/admin/cast';
-import { UsersCreate, UsersList } from './pages/admin/users';
+import { UsersCreate, UsersEdit, UsersList } from './pages/admin/users';
 
 export const menuItems = [
     {
@@ -86,6 +86,14 @@ export const menuItems = [
                 label: 'Add',
                 to: '/dashboard/users/add',
                 component: <UsersCreate />,
+                ischild: 'false',
+                show: 'false'
+            },
+            {
+                key: '/dashboard/users/edit/:id',
+                label: 'Edit',
+                to: '/dashboard/users/edit/:id',
+                component: <UsersEdit />,
                 ischild: 'false',
                 show: 'false'
             }

@@ -1,5 +1,27 @@
-import { AxiosInstance } from "axios";
+import { AxiosInstance, AxiosResponse } from "axios";
 import { createApiClient } from "./apiClient";
+
+export interface Genre {
+    id: string;
+    uuid: string;
+    genre: string;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface GenreRequest {
+    genre: string;
+}
+
+export interface GetGenreResponse {
+    status: string;
+    genre: Genre;
+}
+
+export interface GenreMutationResponse {
+    status: string;
+    id: string;
+}
 
 export class GenresController {
     api: AxiosInstance;
@@ -8,23 +30,23 @@ export class GenresController {
         this.api = createApiClient();
     }
 
-    async listGenres(): Promise<any> {
-        return await this.api.get('/genres')
+    async listGenres(): Promise<AxiosResponse<Genre[]>> {
+        return await this.api.get<Genre[]>('/genres');
     }
 
-    async getGenreById(id: string): Promise<any> {
-        return await this.api.get(`/genres/${id}`)
+    async getGenreById(id: string): Promise<AxiosResponse<GetGenreResponse>> {
+        return await this.api.get<GetGenreResponse>(`/genres/${id}`);
     }
 
-    async createGenre(data: any): Promise<any> {
-        return await this.api.post('/genres', data)
+    async createGenre(data: GenreRequest): Promise<AxiosResponse<GenreMutationResponse>> {
+        return await this.api.post<GenreMutationResponse>('/genres', data);
     }
 
-    async updateGenreById(id: string, data: any): Promise<any> {
-        return await this.api.put(`/genres/${id}`, data)
+    async updateGenreById(id: string, data: GenreRequest): Promise<AxiosResponse<GenreMutationResponse>> {
+        return await this.api.put<GenreMutationResponse>(`/genres/${id}`, data);
     }
 
-    async deleteGenreById(id: string): Promise<any> {
-        return await this.api.delete(`/genres/${id}`)
+    async deleteGenreById(id: string): Promise<AxiosResponse<GenreMutationResponse>> {
+        return await this.api.delete<GenreMutationResponse>(`/genres/${id}`);
     }
 }

@@ -1,74 +1,127 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { DeleteOutlined, EditOutlined, PlusSquareOutlined } from "@ant-design/icons";
+import { DeleteOutlined, EditOutlined, PlusSquareOutlined, ReloadOutlined } from "@ant-design/icons";
 import { MainBlock, SearchTable } from "../../../components";
-import { Button, Space, Tooltip } from "antd";
-import { Link } from "react-router-dom";
-import { GenresController } from "../../../controllers";
+import { Button, message, Modal, Space, Tooltip } from "antd";
+import type { ColumnsType } from "antd/es/table";
+import axios from "axios";
+import dayjs from "dayjs";
+import { Genre, GenresController } from "../../../controllers";
 import { GenreForm } from "./create";
+
+interface GenreRow extends Genre {
+    key: string;
+}
 
 const genreCtrl = new GenresController();
 
 export const GenresList: React.FC = () => {
-    const [dataSource, setDataSource] = useState<any[]>([]);
+    const [dataSource, setDataSource] = useState<GenreRow[]>([]);
     const [loading, setLoading] = useState<boolean>(false);
-    const [open, setOpen] = useState<boolean>(false)
+    const [open, setOpen] = useState<boolean>(false);
+    const [editingGenre, setEditingGenre] = useState<Genre | null>(null);
 
-    const fetchGenres = async () => {
+    const fetchGenres = useCallback(async () => {
         setLoading(true);
         try {
-            const genres = await genreCtrl.listGenres();
-
-            setDataSource(genres.data.map((item: any) => ({
+            const response = await genreCtrl.listGenres();
+            const genres = Array.isArray(response.data) ? response.data : [];
+            setDataSource(genres.map((item) => ({
                 ...item,
-                key: item.uuid
+                key: item.id || item.uuid,
             })));
         } catch (error) {
             console.error("Failed to fetch genres:", error);
+            const errorMsg = axios.isAxiosError(error)
+                ? error.response?.data?.message
+                : undefined;
+            message.error(errorMsg || "Failed to fetch genres");
         } finally {
             setLoading(false);
         }
-    };
-
-    const handleCreate = useCallback(() => {
-        setOpen(true);
-    }, [open]);
-
-    useEffect(() => {
-        fetchGenres()
     }, []);
 
-    const columns = [
+    const handleCreate = useCallback(() => {
+        setEditingGenre(null);
+        setOpen(true);
+    }, []);
+
+    const handleEdit = useCallback((record: GenreRow) => {
+        setEditingGenre(record);
+        setOpen(true);
+    }, []);
+
+    const handleDelete = useCallback((record: GenreRow) => {
+        Modal.confirm({
+            title: "Delete Genre",
+            content: <span>Are you sure you want to delete genre <b>{record.genre}</b>?</span>,
+            okText: "Delete",
+            okButtonProps: { danger: true },
+            onOk: async () => {
+                try {
+                    const response = await genreCtrl.deleteGenreById(record.id || record.uuid);
+                    if (response.status === 200) {
+                        message.success(`Genre "${record.genre}" deleted successfully`);
+                        await fetchGenres();
+                    } else {
+                        message.error(`Error deleting genre "${record.genre}"`);
+                    }
+                } catch (error) {
+                    const errorMsg = axios.isAxiosError(error)
+                        ? error.response?.data?.message
+                        : undefined;
+                    message.error(errorMsg || `Error deleting genre "${record.genre}"`);
+                }
+            },
+        });
+    }, [fetchGenres]);
+
+    useEffect(() => {
+        fetchGenres();
+    }, [fetchGenres]);
+
+    const handleModalOpenChange = useCallback((nextOpen: boolean) => {
+        setOpen(nextOpen);
+        if (!nextOpen) {
+            setEditingGenre(null);
+        }
+    }, []);
+
+    const columns: ColumnsType<GenreRow> = [
         {
-            title: 'ID',
-            dataIndex: 'uuid',
-            key: 'uuid',
+            title: "ID",
+            dataIndex: "id",
+            key: "id",
         },
         {
-            title: 'Genre',
-            dataIndex: 'genre',
-            key: 'genre',
+            title: "Genre",
+            dataIndex: "genre",
+            key: "genre",
         },
         {
-            title: 'Action',
-            key: 'action',
-            render: (_: any, record: any) => (
+            title: "Created",
+            dataIndex: "created_at",
+            key: "created_at",
+            render: (createdAt?: string) =>
+                createdAt ? dayjs(createdAt).format("YYYY-MM-DD") : "-",
+        },
+        {
+            title: "Updated",
+            dataIndex: "updated_at",
+            key: "updated_at",
+            render: (updatedAt?: string) =>
+                updatedAt ? dayjs(updatedAt).format("YYYY-MM-DD") : "-",
+        },
+        {
+            title: "Action",
+            key: "action",
+            render: (_, record) => (
                 <Space>
-                    {record.type === "tvshow" && (
-                        <Tooltip title="Add">
-                            <Link to={`/add`}>
-                                <Button
-                                    type="default"
-                                    icon={<PlusSquareOutlined />}
-                                    size="small"
-                                />
-                            </Link>
-                        </Tooltip>
-                    )}
                     <Tooltip title="Edit">
                         <Button
                             type="default"
                             size="small"
                             icon={<EditOutlined />}
+                            onClick={() => handleEdit(record)}
                         />
                     </Tooltip>
                     <Tooltip title="Delete">
@@ -76,30 +129,51 @@ export const GenresList: React.FC = () => {
                             type="default"
                             size="small"
                             icon={<DeleteOutlined />}
+                            onClick={() => handleDelete(record)}
                             danger
                         />
                     </Tooltip>
                 </Space>
             ),
-        }
+        },
     ];
+
     return (
         <>
-            <MainBlock title="Genres" loading={loading} button={
-                <Space>
-                    <Button type="primary" size="middle" onClick={handleCreate} icon={<PlusSquareOutlined />}>Add</Button>
-                </Space>
-            }>
+            <MainBlock
+                title="Genres"
+                loading={loading}
+                button={
+                    <Space>
+                        <Button
+                            type="primary"
+                            size="middle"
+                            onClick={handleCreate}
+                            icon={<PlusSquareOutlined />}
+                        >
+                            Add
+                        </Button>
+                        <Button
+                            type="default"
+                            size="middle"
+                            icon={<ReloadOutlined />}
+                            onClick={fetchGenres}
+                            loading={loading}
+                        />
+                    </Space>
+                }
+            >
                 <SearchTable columns={columns} dataSource={dataSource} />
             </MainBlock>
             <GenreForm
-                title="Add Genre"
+                title={editingGenre ? "Edit Genre" : "Add Genre"}
                 open={open}
-                setOpen={setOpen}
-                okText="Save"
+                setOpen={handleModalOpenChange}
+                genre={editingGenre}
+                okText={editingGenre ? "Save Changes" : "Save"}
                 cancelText="Cancel"
-                onCreated={fetchGenres}
+                onSaved={fetchGenres}
             />
         </>
-    )
-}
+    );
+};

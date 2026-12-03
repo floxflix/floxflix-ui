@@ -1,4 +1,4 @@
-import { Col, Row, Space, Table } from "antd";
+import { Col, Row, Table } from "antd";
 import Search from "antd/es/input/Search";
 import React, { useCallback, useMemo, useState } from "react";
 import { SEARCH_PLACEHOLDER } from "../../strings";
@@ -6,39 +6,50 @@ import { SEARCH_PLACEHOLDER } from "../../strings";
 export const SearchTable: React.FC<TableProps> = ({ columns, dataSource, props }) => {
     const [searchTerm, setSearchTerm] = useState('');
 
+    const debouncedSearch = useCallback(
+        debounce((value: string) => {
+            setSearchTerm(value);
+        }, 300),
+        []
+    );
+
     const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
-        setSearchTerm(e.target.value);
+        debouncedSearch(e.target.value);
     };
 
-    const debouncedSearch = useCallback(debounce(handleSearch, 300), []);
-
     const filteredDataSource = useMemo(() => {
+        if (!searchTerm.trim()) {
+            return dataSource;
+        }
+        const query = searchTerm.toLowerCase();
         return dataSource.filter((item) =>
             Object.values(item).some((value) =>
-                String(value).toLowerCase().includes(searchTerm.toLowerCase())
+                String(value).toLowerCase().includes(query)
             )
         );
     }, [dataSource, searchTerm]);
 
+    const { scroll, ...restProps } = props || {};
+
     return (
-        <>
-            <Space direction="vertical" style={{ width: '100%', marginBottom: 16 }}>
-                <Row justify="end">
-                    <Col xs={{ span: 32, offset: 1 }} lg={{ span: 4, offset: 2 }}>
-                        <Search
-                            size="middle"
-                            placeholder={SEARCH_PLACEHOLDER}
-                            onChange={debouncedSearch}
-                        />
-                    </Col>
-                </Row>
-            </Space>
+        <div style={{ width: '100%' }}>
+            <Row justify="end" style={{ marginBottom: 16 }}>
+                <Col xs={24} sm={12} md={8} lg={6}>
+                    <Search
+                        size="middle"
+                        placeholder={SEARCH_PLACEHOLDER}
+                        onChange={handleSearch}
+                        allowClear
+                    />
+                </Col>
+            </Row>
             <Table
                 columns={columns}
                 dataSource={filteredDataSource}
-                {...props}
+                scroll={{ x: 'max-content', ...scroll }}
+                {...restProps}
             />
-        </>
+        </div>
     )
 }
 

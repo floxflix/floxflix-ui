@@ -7,8 +7,8 @@ const { Content } = Layout;
 
 export const MainBlock: React.FC<MainBlockProps> = ({ children, showBreadcrumb, title, button, loading }) => {
     return (
-        <Layout>
-            <Content style={showBreadcrumb ? { margin: '0 16px' } : { margin: '20px 16px' }}>
+        <Layout style={{ minWidth: 0 }}>
+            <Content style={showBreadcrumb ? { margin: '0 16px', minWidth: 0 } : { margin: '20px 16px', minWidth: 0 }}>
                 {showBreadcrumb ? <MainBreadcrumb /> : null}
                 <Card title={title} extra={button} loading={loading}>
                     {children}

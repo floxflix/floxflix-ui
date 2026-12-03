@@ -8,11 +8,11 @@ import { env } from "../../../env";
 
 interface Video {
     id: string;
-    src: string;
+    src?: string;
     type: string;
     title: string;
     bg_image?: string;
-    file_path: string;
+    file_path?: string;
     uuid?: string;
     release_year?: number;
     intro_start_time?: string;
@@ -22,8 +22,8 @@ interface Video {
         season_number: number;
         episodes: Array<{
             episode_number: number;
-            title: string;
-            thumbail_path: string;
+            title?: string;
+            thumbail_path?: string;
         }>;
     }>;
 }

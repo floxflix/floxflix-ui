@@ -1,77 +1,143 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { PlusSquareOutlined, EditOutlined, DeleteOutlined } from "@ant-design/icons";
+import { DeleteOutlined, EditOutlined, PlusSquareOutlined, ReloadOutlined } from "@ant-design/icons";
 import { MainBlock, SearchTable } from "../../../components";
-import { Button, Space, Tooltip } from "antd";
-import { CastController } from "../../../controllers";
+import { Button, message, Modal, Space, Tag, Tooltip } from "antd";
+import type { ColumnsType } from "antd/es/table";
+import axios from "axios";
+import dayjs from "dayjs";
+import { CastController, CastMember } from "../../../controllers";
 import { CastForm } from "./create";
+
+interface CastRow extends CastMember {
+    key: string;
+}
 
 const castCtrl = new CastController();
 
 export const CastList: React.FC = () => {
-    const [dataSource, setDataSource] = useState<any[]>([]);
+    const [dataSource, setDataSource] = useState<CastRow[]>([]);
     const [loading, setLoading] = useState<boolean>(false);
     const [open, setOpen] = useState<boolean>(false);
+    const [editingMember, setEditingMember] = useState<CastMember | null>(null);
 
-    const fetchCast = async () => {
+    const fetchCast = useCallback(async () => {
         setLoading(true);
         try {
-            const cast = await castCtrl.listCast();
-
-            setDataSource(cast.data.map((item: any) => ({
+            const response = await castCtrl.listCast();
+            const cast = Array.isArray(response.data) ? response.data : [];
+            setDataSource(cast.map((item) => ({
                 ...item,
-                key: item.uuid
+                key: item.id || item.uuid,
             })));
         } catch (error) {
             console.error("Failed to fetch cast:", error);
+            const errorMsg = axios.isAxiosError(error)
+                ? error.response?.data?.message
+                : undefined;
+            message.error(errorMsg || "Failed to fetch cast");
         } finally {
             setLoading(false);
         }
-    };
+    }, []);
 
     const handleCreate = useCallback(() => {
+        setEditingMember(null);
         setOpen(true);
     }, []);
 
-    useEffect(() => {
-        fetchCast()
+    const handleEdit = useCallback((record: CastRow) => {
+        setEditingMember(record);
+        setOpen(true);
     }, []);
 
-    const columns = [
+    const handleDelete = useCallback((record: CastRow) => {
+        Modal.confirm({
+            title: "Delete Cast Member",
+            content: <span>Are you sure you want to delete <b>{record.name}</b>?</span>,
+            okText: "Delete",
+            okButtonProps: { danger: true },
+            onOk: async () => {
+                try {
+                    const response = await castCtrl.deleteCastById(record.id || record.uuid);
+                    if (response.status === 200) {
+                        message.success(`Cast member "${record.name}" deleted successfully`);
+                        await fetchCast();
+                    } else {
+                        message.error(`Error deleting cast member "${record.name}"`);
+                    }
+                } catch (error) {
+                    const errorMsg = axios.isAxiosError(error)
+                        ? error.response?.data?.message
+                        : undefined;
+                    message.error(errorMsg || `Error deleting cast member "${record.name}"`);
+                }
+            },
+        });
+    }, [fetchCast]);
+
+    useEffect(() => {
+        fetchCast();
+    }, [fetchCast]);
+
+    const handleModalOpenChange = useCallback((nextOpen: boolean) => {
+        setOpen(nextOpen);
+        if (!nextOpen) {
+            setEditingMember(null);
+        }
+    }, []);
+
+    const columns: ColumnsType<CastRow> = [
         {
-            title: 'ID',
-            dataIndex: 'uuid',
-            key: 'uuid',
+            title: "ID",
+            dataIndex: "id",
+            key: "id",
         },
         {
-            title: 'Name',
-            dataIndex: 'name',
-            key: 'name',
+            title: "Name",
+            dataIndex: "name",
+            key: "name",
         },
         {
-            title: 'Birth Date',
-            dataIndex: 'birth_date',
-            key: 'birth_date',
+            title: "Birth Date",
+            dataIndex: "birth_date",
+            key: "birth_date",
+            render: (birthDate?: string) => birthDate || "-",
         },
         {
-            title: 'Nationality',
-            dataIndex: 'nationality',
-            key: 'nationality',
+            title: "Nationality",
+            dataIndex: "nationality",
+            key: "nationality",
+            render: (nationality?: string) => nationality || "-",
         },
         {
-            title: 'Gender',
-            dataIndex: 'gender',
-            key: 'gender',
+            title: "Gender",
+            dataIndex: "gender",
+            key: "gender",
+            render: (gender?: string) => {
+                if (!gender) return "-";
+                const color =
+                    gender === "male" ? "blue" : gender === "female" ? "magenta" : "default";
+                return <Tag color={color}>{gender}</Tag>;
+            },
         },
         {
-            title: 'Action',
-            key: 'action',
-            render: (_: any, _record: any) => (
+            title: "Created",
+            dataIndex: "created_at",
+            key: "created_at",
+            render: (createdAt?: string) =>
+                createdAt ? dayjs(createdAt).format("YYYY-MM-DD") : "-",
+        },
+        {
+            title: "Action",
+            key: "action",
+            render: (_, record) => (
                 <Space>
                     <Tooltip title="Edit">
                         <Button
                             type="default"
                             size="small"
                             icon={<EditOutlined />}
+                            onClick={() => handleEdit(record)}
                         />
                     </Tooltip>
                     <Tooltip title="Delete">
@@ -79,30 +145,51 @@ export const CastList: React.FC = () => {
                             type="default"
                             size="small"
                             icon={<DeleteOutlined />}
+                            onClick={() => handleDelete(record)}
                             danger
                         />
                     </Tooltip>
                 </Space>
             ),
-        }
+        },
     ];
+
     return (
         <>
-            <MainBlock title="Cast" loading={loading} button={
-                <Space>
-                    <Button type="primary" size="middle" onClick={handleCreate} icon={<PlusSquareOutlined />}>Add</Button>
-                </Space>
-            }>
+            <MainBlock
+                title="Cast"
+                loading={loading}
+                button={
+                    <Space>
+                        <Button
+                            type="primary"
+                            size="middle"
+                            onClick={handleCreate}
+                            icon={<PlusSquareOutlined />}
+                        >
+                            Add
+                        </Button>
+                        <Button
+                            type="default"
+                            size="middle"
+                            icon={<ReloadOutlined />}
+                            onClick={fetchCast}
+                            loading={loading}
+                        />
+                    </Space>
+                }
+            >
                 <SearchTable columns={columns} dataSource={dataSource} />
             </MainBlock>
             <CastForm
-                title="Add Cast Member"
+                title={editingMember ? "Edit Cast Member" : "Add Cast Member"}
                 open={open}
-                setOpen={setOpen}
-                okText="Save"
+                setOpen={handleModalOpenChange}
+                member={editingMember}
+                okText={editingMember ? "Save Changes" : "Save"}
                 cancelText="Cancel"
-                onCreated={fetchCast}
+                onSaved={fetchCast}
             />
         </>
-    )
-}
+    );
+};

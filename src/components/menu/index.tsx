@@ -1,11 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import type { MenuProps } from 'antd';
 import { Avatar, Button, Dropdown, Layout, Menu, Space, theme, Typography } from 'antd';
 import { Outlet } from 'react-router-dom';
 import { Header } from 'antd/es/layout/layout';
 import { APP_NAME } from '../../strings';
-import { DownOutlined, LogoutOutlined, MenuFoldOutlined, MenuUnfoldOutlined, MoonOutlined, SunOutlined, UserOutlined } from '@ant-design/icons';
+import { CrownOutlined, DownOutlined, LogoutOutlined, MenuFoldOutlined, MenuUnfoldOutlined, MoonOutlined, SunOutlined, UserOutlined } from '@ant-design/icons';
 import { useAuth } from '../authentication/authProvider';
 import { useTheme } from '../theme/themeProvider';
 import Logo from '../../assets/logo.png';
@@ -62,6 +62,17 @@ export const MainMenu: React.FC<MainMenuProps> = ({ menuItems }) => {
 
     const logout: MenuProps['items'] = [
         {
+            key: 'web',
+            label: (
+                <Link to="/">
+                    <Space>
+                        <CrownOutlined />
+                        <span>Viewer Page</span>
+                    </Space>
+                </Link>
+            )
+        },
+        {
             key: 'logout',
             label: (
                 <a onClick={async () => await auth.logout()}>
@@ -76,7 +87,14 @@ export const MainMenu: React.FC<MainMenuProps> = ({ menuItems }) => {
 
     return (
         <Layout style={{ minHeight: '100vh' }}>
-            <Sider style={siderStyle} trigger={null} collapsible collapsed={collapsed}>
+            <Sider
+                style={siderStyle}
+                trigger={null}
+                collapsible
+                collapsed={collapsed}
+                breakpoint="lg"
+                onBreakpoint={(broken) => setCollapsed(broken)}
+            >
                 <div className="logo-container">
                     <div className="logo-content">
                         {collapsed && (
@@ -98,7 +116,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({ menuItems }) => {
                 </div>
                 <Menu theme="dark" selectedKeys={[currentKey]} mode="inline" items={menuItems} onSelect={onSelect} onOpenChange={onOpenChange} openKeys={openKeys} />
             </Sider>
-            <Layout>
+            <Layout style={{ minWidth: 0 }}>
                 <Header style={{
                     padding: '0 24px',
                     background: colorBgContainer,
