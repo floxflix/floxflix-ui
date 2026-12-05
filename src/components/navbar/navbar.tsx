@@ -1,7 +1,8 @@
 import { Layout, Menu, Dropdown, Avatar, Space } from "antd";
-import { UserOutlined, LogoutOutlined, SearchOutlined, BellOutlined } from "@ant-design/icons";
+import type { MenuProps } from "antd";
+import { UserOutlined, LogoutOutlined, SearchOutlined, BellOutlined, DashboardOutlined } from "@ant-design/icons";
 import React, { useEffect, useState } from "react";
-import { Outlet } from "react-router-dom";
+import { Link, Outlet } from "react-router-dom";
 import { useAuth } from "../authentication/authProvider";
 import { APP_NAME } from "../../strings";
 
@@ -17,7 +18,7 @@ export const WebNavbar: React.FC<NavbarProps> = ({
     logo,
     style
 }) => {
-    const { username, logout } = useAuth();
+    const { username, canAccessDashboard, logout } = useAuth();
     const [scrolled, setScrolled] = useState(false);
 
     useEffect(() => {
@@ -36,13 +37,22 @@ export const WebNavbar: React.FC<NavbarProps> = ({
         }
     };
 
-    const userMenuItems = [
+    const userMenuItems: MenuProps['items'] = [
         {
             key: 'profile',
             icon: <UserOutlined />,
             label: localStorage.getItem("username") || username,
             disabled: true,
         },
+        ...(canAccessDashboard
+            ? [
+                {
+                    key: 'dashboard',
+                    icon: <DashboardOutlined />,
+                    label: <Link to="/dashboard/home">Admin Dashboard</Link>,
+                },
+            ]
+            : []),
         {
             type: 'divider' as const,
         },

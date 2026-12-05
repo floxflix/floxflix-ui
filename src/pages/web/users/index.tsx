@@ -6,6 +6,7 @@ import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { Viewer, ViewersController } from "../../../controllers";
 import { CreateProfileModal, ProfileCard } from "./components";
+import { setActiveViewer } from "../../../utils/viewer";
 
 const { Title, Text } = Typography;
 
@@ -55,8 +56,7 @@ export const Users: React.FC = () => {
                 return;
             }
 
-            localStorage.setItem("username", selectedViewer.name);
-            localStorage.setItem("viewer_uuid", selectedViewer.uuid || selectedViewer.id);
+            setActiveViewer(selectedViewer);
             navigate("/web/catalog");
         } catch (error) {
             console.error("Error handling user selection:", error);

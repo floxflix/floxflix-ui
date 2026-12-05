@@ -1,11 +1,25 @@
+import React from 'react';
 import { TeamOutlined, HomeOutlined, PlayCircleOutlined, UserOutlined, VideoCameraOutlined } from '@ant-design/icons';
 import { Home } from './pages/admin/home';
 import { CatalogCreate, CatalogList, CatalogView } from './pages/admin/catalog';
 import { GenresList } from './pages/admin/genres';
 import { CastList } from './pages/admin/cast';
 import { UsersCreate, UsersEdit, UsersList } from './pages/admin/users';
+import { PrivilegeScope } from './utils/privileges';
 
-export const menuItems = [
+export interface AppMenuItem {
+    key: string;
+    icon?: React.ReactNode;
+    label: string;
+    to: string;
+    component?: React.ReactNode;
+    requiredPrivilege?: PrivilegeScope;
+    ischild?: 'true' | 'false';
+    show?: 'true' | 'false';
+    children?: AppMenuItem[];
+}
+
+export const menuItems: AppMenuItem[] = [
     {
         key: '/dashboard/home',
         icon: <HomeOutlined />,
@@ -19,11 +33,13 @@ export const menuItems = [
         label: 'Catalog',
         to: '/dashboard/catalog/:vtype',
         component: <CatalogList />,
+        requiredPrivilege: 'catalog:read',
         children: [
             {
                 key: '/dashboard/catalog/movies',
                 label: 'Movies',
                 to: '/dashboard/catalog/movies',
+                requiredPrivilege: 'catalog:read',
                 ischild: 'true',
                 show: 'true'
             },
@@ -31,6 +47,7 @@ export const menuItems = [
                 key: '/dashboard/catalog/tvshows',
                 label: 'TV Shows',
                 to: '/dashboard/catalog/tvshows',
+                requiredPrivilege: 'catalog:read',
                 ischild: 'true',
                 show: 'true'
             },
@@ -39,6 +56,7 @@ export const menuItems = [
                 label: 'TV Shows',
                 to: '/dashboard/catalog/:vtype/view/:uuid',
                 component: <CatalogView />,
+                requiredPrivilege: 'catalog:read',
                 ischild: 'false',
                 show: 'false'
             },
@@ -47,6 +65,7 @@ export const menuItems = [
                 label: 'Add',
                 to: '/dashboard/catalog/:vtype/add',
                 component: <CatalogCreate />,
+                requiredPrivilege: 'catalog:write',
                 ischild: 'false',
                 show: 'false'
             },
@@ -55,6 +74,7 @@ export const menuItems = [
                 label: 'Add',
                 to: '/dashboard/catalog/:vtype/add/:uuid',
                 component: <CatalogCreate />,
+                requiredPrivilege: 'catalog:write',
                 ischild: 'false',
                 show: 'false'
             }
@@ -66,13 +86,15 @@ export const menuItems = [
         label: 'Genres',
         to: '/dashboard/genres',
         component: <GenresList />,
+        requiredPrivilege: 'genres:read',
     },
     {
         key: '/dashboard/cast',
         icon: <TeamOutlined />,
         label: 'Cast',
         to: '/dashboard/cast',
-        component: <CastList />
+        component: <CastList />,
+        requiredPrivilege: 'cast:read',
     },
     {
         key: '/dashboard/users',
@@ -80,12 +102,14 @@ export const menuItems = [
         label: 'Users',
         to: '/dashboard/users',
         component: <UsersList />,
+        requiredPrivilege: 'users:read',
         children: [
             {
                 key: '/dashboard/users/add',
                 label: 'Add',
                 to: '/dashboard/users/add',
                 component: <UsersCreate />,
+                requiredPrivilege: 'users:write',
                 ischild: 'false',
                 show: 'false'
             },
@@ -94,6 +118,7 @@ export const menuItems = [
                 label: 'Edit',
                 to: '/dashboard/users/edit/:id',
                 component: <UsersEdit />,
+                requiredPrivilege: 'users:update',
                 ischild: 'false',
                 show: 'false'
             }

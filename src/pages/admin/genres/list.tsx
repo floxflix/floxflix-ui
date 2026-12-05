@@ -7,6 +7,7 @@ import axios from "axios";
 import dayjs from "dayjs";
 import { Genre, GenresController } from "../../../controllers";
 import { GenreForm } from "./create";
+import { useAuth } from "../../../components/authentication/authProvider";
 
 interface GenreRow extends Genre {
     key: string;
@@ -15,6 +16,10 @@ interface GenreRow extends Genre {
 const genreCtrl = new GenresController();
 
 export const GenresList: React.FC = () => {
+    const { hasPrivilege } = useAuth();
+    const canCreate = hasPrivilege("genres:write");
+    const canUpdate = hasPrivilege("genres:update");
+    const canDelete = hasPrivilege("genres:delete");
     const [dataSource, setDataSource] = useState<GenreRow[]>([]);
     const [loading, setLoading] = useState<boolean>(false);
     const [open, setOpen] = useState<boolean>(false);
@@ -111,31 +116,39 @@ export const GenresList: React.FC = () => {
             render: (updatedAt?: string) =>
                 updatedAt ? dayjs(updatedAt).format("YYYY-MM-DD") : "-",
         },
-        {
-            title: "Action",
-            key: "action",
-            render: (_, record) => (
-                <Space>
-                    <Tooltip title="Edit">
-                        <Button
-                            type="default"
-                            size="small"
-                            icon={<EditOutlined />}
-                            onClick={() => handleEdit(record)}
-                        />
-                    </Tooltip>
-                    <Tooltip title="Delete">
-                        <Button
-                            type="default"
-                            size="small"
-                            icon={<DeleteOutlined />}
-                            onClick={() => handleDelete(record)}
-                            danger
-                        />
-                    </Tooltip>
-                </Space>
-            ),
-        },
+        ...(canUpdate || canDelete
+            ? [
+                {
+                    title: "Action",
+                    key: "action",
+                    render: (_: unknown, record: GenreRow) => (
+                        <Space>
+                            {canUpdate && (
+                                <Tooltip title="Edit">
+                                    <Button
+                                        type="default"
+                                        size="small"
+                                        icon={<EditOutlined />}
+                                        onClick={() => handleEdit(record)}
+                                    />
+                                </Tooltip>
+                            )}
+                            {canDelete && (
+                                <Tooltip title="Delete">
+                                    <Button
+                                        type="default"
+                                        size="small"
+                                        icon={<DeleteOutlined />}
+                                        onClick={() => handleDelete(record)}
+                                        danger
+                                    />
+                                </Tooltip>
+                            )}
+                        </Space>
+                    ),
+                },
+            ]
+            : []),
     ];
 
     return (
@@ -145,14 +158,16 @@ export const GenresList: React.FC = () => {
                 loading={loading}
                 button={
                     <Space>
-                        <Button
-                            type="primary"
-                            size="middle"
-                            onClick={handleCreate}
-                            icon={<PlusSquareOutlined />}
-                        >
-                            Add
-                        </Button>
+                        {canCreate && (
+                            <Button
+                                type="primary"
+                                size="middle"
+                                onClick={handleCreate}
+                                icon={<PlusSquareOutlined />}
+                            >
+                                Add
+                            </Button>
+                        )}
                         <Button
                             type="default"
                             size="middle"
@@ -165,15 +180,17 @@ export const GenresList: React.FC = () => {
             >
                 <SearchTable columns={columns} dataSource={dataSource} />
             </MainBlock>
-            <GenreForm
-                title={editingGenre ? "Edit Genre" : "Add Genre"}
-                open={open}
-                setOpen={handleModalOpenChange}
-                genre={editingGenre}
-                okText={editingGenre ? "Save Changes" : "Save"}
-                cancelText="Cancel"
-                onSaved={fetchGenres}
-            />
+            {(canCreate || canUpdate) && (
+                <GenreForm
+                    title={editingGenre ? "Edit Genre" : "Add Genre"}
+                    open={open}
+                    setOpen={handleModalOpenChange}
+                    genre={editingGenre}
+                    okText={editingGenre ? "Save Changes" : "Save"}
+                    cancelText="Cancel"
+                    onSaved={fetchGenres}
+                />
+            )}
         </>
     );
 };

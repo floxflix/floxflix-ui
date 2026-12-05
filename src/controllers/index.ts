@@ -16,6 +16,8 @@ export type {
     UpdateEpisodeRequest,
     UpdateEpisodeResponse,
     QueueStatusResponse,
+    IngestedFile,
+    DeleteIngestedFileResponse,
 } from './catalogController';
 export { UsersController } from './usersController';
 export type {
@@ -42,6 +44,13 @@ export type {
     GetGenreResponse,
     GenreMutationResponse,
 } from './genresController';
+export { WatchProgressController } from './watchProgressController';
+export type {
+    WatchProgress,
+    ContinueWatchingItem,
+    UpsertWatchProgressRequest,
+    DeleteProgressParams,
+} from './watchProgressController';
 export { CastController } from './castController';
 export type {
     CastMember,

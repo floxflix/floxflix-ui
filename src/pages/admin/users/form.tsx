@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { MainBlock } from "../../../components";
-import { Button, Form, FormInstance, Input, Select, Space, DatePicker, Row, Col, Card, notification } from "antd";
+import { Alert, Button, Form, FormInstance, Input, Select, Space, DatePicker, Row, Col, Card, notification } from "antd";
 import { UserOutlined, LockOutlined, MailOutlined, PictureOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
@@ -12,6 +12,13 @@ import {
     UserProfile,
     UsersController,
 } from "../../../controllers";
+import { useAuth } from "../../../components/authentication/authProvider";
+import {
+    DEFAULT_USER_PRIVILEGES,
+    normalizePrivileges,
+    RolePreset,
+} from "../../../utils/privileges";
+import { PrivilegesSelector } from "./PrivilegesSelector";
 
 interface UserFormValues {
     username: string;
@@ -75,6 +82,8 @@ interface UserFormProps {
 export const UserForm: React.FC<UserFormProps> = ({ userId }) => {
     const isEdit = Boolean(userId);
     const navigate = useNavigate();
+    const auth = useAuth();
+    const canManageRoles = auth.hasPrivilege("users:manage");
     const [form] = Form.useForm<UserFormValues>();
     const [loadingUser, setLoadingUser] = useState<boolean>(isEdit);
     const [submitting, setSubmitting] = useState<boolean>(false);
@@ -96,8 +105,8 @@ export const UserForm: React.FC<UserFormProps> = ({ userId }) => {
                     username: user.username,
                     email: user.email,
                     avatar: user.avatar || "",
-                    role: user.role || "user",
-                    privileges: user.privileges || [],
+                    role: user.role || "viewer",
+                    privileges: normalizePrivileges(user.privileges),
                     first_name: user.profile?.first_name || "",
                     last_name: user.profile?.last_name || "",
                     date_of_birth: user.profile?.date_of_birth ? dayjs(user.profile.date_of_birth) : null,
@@ -126,20 +135,28 @@ export const UserForm: React.FC<UserFormProps> = ({ userId }) => {
         };
     }, [userId, form, navigate]);
 
+    const handleApplyPreset = (preset: RolePreset) => {
+        form.setFieldValue("role", preset.role);
+    };
+
     const onFinish = async (values: UserFormValues) => {
         setSubmitting(true);
         try {
             const avatar = values.avatar?.trim();
             const profile = buildProfile(values);
+            const normalizedPrivileges = normalizePrivileges(values.privileges);
 
             if (isEdit && userId) {
                 const payload: UpdateUserRequest = {
                     username: values.username.trim(),
                     email: values.email.trim(),
                     avatar: avatar ?? "",
-                    role: values.role || "user",
-                    privileges: values.privileges ?? [],
                 };
+
+                if (canManageRoles) {
+                    payload.role = values.role || "viewer";
+                    payload.privileges = normalizedPrivileges;
+                }
 
                 if (values.password && values.password.length > 0) {
                     payload.password = values.password;
@@ -153,6 +170,9 @@ export const UserForm: React.FC<UserFormProps> = ({ userId }) => {
 
                 const response = await usersController.updateUser(userId, payload);
                 if (response.status === 200) {
+                    if (auth.userId && auth.userId === userId) {
+                        await auth.refreshAuth();
+                    }
                     notification.success({
                         message: "User updated successfully.",
                         description: `User ${payload.username} has been updated.`,
@@ -166,8 +186,10 @@ export const UserForm: React.FC<UserFormProps> = ({ userId }) => {
                 username: values.username.trim(),
                 password: values.password || "",
                 email: values.email.trim(),
-                role: values.role || "user",
-                privileges: values.privileges && values.privileges.length > 0 ? values.privileges : ["read"],
+                role: canManageRoles ? (values.role || "viewer") : "viewer",
+                privileges: canManageRoles && normalizedPrivileges.length > 0
+                    ? normalizedPrivileges
+                    : [...DEFAULT_USER_PRIVILEGES],
             };
 
             const response = await usersController.createUser(createPayload);
@@ -218,7 +240,7 @@ export const UserForm: React.FC<UserFormProps> = ({ userId }) => {
                 name={isEdit ? "user_edit" : "user_create"}
                 layout="vertical"
                 autoComplete="off"
-                initialValues={isEdit ? undefined : { role: "user", privileges: ["read"] }}
+                initialValues={isEdit ? undefined : { role: "viewer", privileges: [...DEFAULT_USER_PRIVILEGES] }}
                 onFinish={onFinish}
             >
                 <Space direction="vertical" size="middle" style={{ display: "flex" }}>
@@ -292,12 +314,20 @@ export const UserForm: React.FC<UserFormProps> = ({ userId }) => {
                         </Col>
                         <Col xs={24} md={12}>
                             <Card title="Role & Privileges" className="mb-4">
+                                {!canManageRoles && (
+                                    <Alert
+                                        type="info"
+                                        showIcon
+                                        style={{ marginBottom: 16 }}
+                                        message="Editing role and privileges requires the users:manage privilege."
+                                    />
+                                )}
                                 <Form.Item
                                     name="role"
                                     label="Role"
                                     rules={[{ required: true, message: "Please select a role!" }]}
                                 >
-                                    <Select placeholder="Select role">
+                                    <Select placeholder="Select role" disabled={!canManageRoles}>
                                         <Select.Option value="admin">Admin</Select.Option>
                                         <Select.Option value="user">User</Select.Option>
                                         <Select.Option value="viewer">Viewer</Select.Option>
@@ -307,17 +337,23 @@ export const UserForm: React.FC<UserFormProps> = ({ userId }) => {
                                 <Form.Item
                                     name="privileges"
                                     label="Privileges"
+                                    rules={[
+                                        {
+                                            validator: (_, value?: string[]) => {
+                                                if (!canManageRoles || (Array.isArray(value) && value.length > 0)) {
+                                                    return Promise.resolve();
+                                                }
+                                                return Promise.reject(
+                                                    new Error("Please select at least one privilege!")
+                                                );
+                                            },
+                                        },
+                                    ]}
                                 >
-                                    <Select
-                                        mode="multiple"
-                                        placeholder="Select privileges"
-                                    >
-                                        <Select.Option value="read">Read</Select.Option>
-                                        <Select.Option value="write">Write</Select.Option>
-                                        <Select.Option value="update">Update</Select.Option>
-                                        <Select.Option value="delete">Delete</Select.Option>
-                                        <Select.Option value="manage">Manage</Select.Option>
-                                    </Select>
+                                    <PrivilegesSelector
+                                        disabled={!canManageRoles}
+                                        onApplyPreset={handleApplyPreset}
+                                    />
                                 </Form.Item>
                             </Card>
                         </Col>

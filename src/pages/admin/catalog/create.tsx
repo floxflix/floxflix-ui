@@ -15,6 +15,7 @@ import axios, { AxiosProgressEvent } from "axios";
 import { Dayjs } from "dayjs";
 import { env } from "../../../env";
 import { resolveVType } from "./vtypes";
+import { useAuth } from "../../../components/authentication/authProvider";
 
 const catalogCtrl = new CatalogController();
 const genreCtrl = new GenresController();
@@ -49,6 +50,10 @@ const buildEpisodeMetadataPatch = (ep: EpisodeDetailFormItem): UpdateEpisodeRequ
 };
 
 export const CatalogCreate: React.FC = () => {
+    const { hasPrivilege } = useAuth();
+    const canReadGenres = hasPrivilege("genres:read");
+    const canReadCast = hasPrivilege("cast:read");
+    const canUpdateCatalog = hasPrivilege("catalog:update");
     const [movieForm] = Form.useForm<MovieFormValues>();
     const [tvForm] = Form.useForm<TvShowFormValues>();
     const navigate = useNavigate();
@@ -160,9 +165,13 @@ export const CatalogCreate: React.FC = () => {
     }, [uuid, type, fetchExistingShow]);
 
     useEffect(() => {
-        fetchGenres();
-        fetchCast();
-    }, [fetchGenres, fetchCast]);
+        if (canReadGenres) {
+            fetchGenres();
+        }
+        if (canReadCast) {
+            fetchCast();
+        }
+    }, [canReadGenres, canReadCast, fetchGenres, fetchCast]);
 
     const uploadSingleNewEpisode = async (
         showId: string,
@@ -194,7 +203,7 @@ export const CatalogCreate: React.FC = () => {
         await catalogCtrl.addEpisode(showId, formData, onUploadProgress);
 
         const metadataPatch = buildEpisodeMetadataPatch(episode);
-        if (metadataPatch) {
+        if (metadataPatch && canUpdateCatalog) {
             await catalogCtrl.updateEpisode(
                 showId,
                 episode.season,

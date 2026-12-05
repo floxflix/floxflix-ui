@@ -110,6 +110,18 @@ export interface QueueStatusResponse {
     removed?: number;
 }
 
+export interface IngestedFile {
+    file_unique_id: string;
+    catalog_item_id: string;
+    season_number?: number | null;
+    episode_number?: number | null;
+    ingested_at: string;
+}
+
+export interface DeleteIngestedFileResponse {
+    status: string;
+}
+
 export class CatalogController {
     api: AxiosInstance;
 
@@ -190,5 +202,17 @@ export class CatalogController {
 
     async cleanupQueue(): Promise<AxiosResponse<QueueStatusResponse>> {
         return await this.api.post<QueueStatusResponse>("/videos/queue/cleanup");
+    }
+
+    async listIngestedFiles(catalogId: string): Promise<AxiosResponse<IngestedFile[]>> {
+        return await this.api.get<IngestedFile[]>(`/videos/${catalogId}/ingested`);
+    }
+
+    async deleteIngestedFile(
+        fileUniqueId: string
+    ): Promise<AxiosResponse<DeleteIngestedFileResponse>> {
+        return await this.api.delete<DeleteIngestedFileResponse>(
+            `/ingested/${encodeURIComponent(fileUniqueId)}`
+        );
     }
 }

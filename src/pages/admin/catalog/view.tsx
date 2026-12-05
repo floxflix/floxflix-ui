@@ -8,6 +8,8 @@ import axios from "axios";
 import { CatalogController, Episode } from "../../../controllers";
 import { resolveVType } from "./vtypes";
 import { EditableEpisodeData, EpisodeForm } from "./forms/editEpisode";
+import { useAuth } from "../../../components/authentication/authProvider";
+import { IngestedFilesSection } from "./IngestedFilesSection";
 
 interface EpisodeRow extends Episode {
     key: string;
@@ -38,8 +40,13 @@ const formatDuration = (seconds?: number): string => {
 };
 
 export const CatalogView: React.FC = () => {
+    const { hasPrivilege } = useAuth();
+    const canCreate = hasPrivilege("catalog:write");
+    const canUpdate = hasPrivilege("catalog:update");
     const [dataSource, setDataSource] = useState<EpisodeRow[]>([]);
     const [showTitle, setShowTitle] = useState<string>("");
+    const [showSource, setShowSource] = useState<string | undefined>();
+    const [showSourceRef, setShowSourceRef] = useState<string | undefined>();
     const [editingEpisode, setEditingEpisode] = useState<EditableEpisodeData | null>(null);
     const [loading, setLoading] = useState<boolean>(false);
     const [open, setOpen] = useState<boolean>(false);
@@ -53,6 +60,8 @@ export const CatalogView: React.FC = () => {
             setLoading(true);
             const { data } = await catalogCtrl.getCatalog(uuid);
             setShowTitle(data.title ?? "");
+            setShowSource(data.source);
+            setShowSourceRef(data.source_ref);
             const episodes: EpisodeRow[] = (data.seasons ?? []).flatMap((season) =>
                 (season.episodes ?? []).map((episode) => ({
                     ...episode,
@@ -130,22 +139,26 @@ export const CatalogView: React.FC = () => {
                 <Tag color={getStatusColor(status)}>{status || "Unknown"}</Tag>
             ),
         },
-        {
-            title: "Action",
-            key: "action",
-            render: (_, record) => (
-                <Space>
-                    <Tooltip title="Edit Episode">
-                        <Button
-                            type="default"
-                            size="small"
-                            icon={<EditOutlined />}
-                            onClick={() => handleEdit(record)}
-                        />
-                    </Tooltip>
-                </Space>
-            ),
-        },
+        ...(canUpdate
+            ? [
+                {
+                    title: "Action",
+                    key: "action",
+                    render: (_: unknown, record: EpisodeRow) => (
+                        <Space>
+                            <Tooltip title="Edit Episode">
+                                <Button
+                                    type="default"
+                                    size="small"
+                                    icon={<EditOutlined />}
+                                    onClick={() => handleEdit(record)}
+                                />
+                            </Tooltip>
+                        </Space>
+                    ),
+                },
+            ]
+            : []),
     ];
 
     return (
@@ -154,11 +167,13 @@ export const CatalogView: React.FC = () => {
             showBreadcrumb={true}
             button={
                 <Space>
-                    <Link to={`/dashboard/catalog/${vtypeSlug}/add/${uuid}`}>
-                        <Button type="primary" size="middle" icon={<PlusSquareOutlined />}>
-                            Add Episode
-                        </Button>
-                    </Link>
+                    {canCreate && (
+                        <Link to={`/dashboard/catalog/${vtypeSlug}/add/${uuid}`}>
+                            <Button type="primary" size="middle" icon={<PlusSquareOutlined />}>
+                                Add Episode
+                            </Button>
+                        </Link>
+                    )}
                     <Tooltip title="Refresh">
                         <Button
                             type="default"
@@ -172,15 +187,24 @@ export const CatalogView: React.FC = () => {
             }
         >
             <SearchTable columns={columns} dataSource={dataSource} props={{ loading }} />
-            <EpisodeForm
-                title="Edit Episode"
-                data={editingEpisode}
-                open={open}
-                setOpen={setOpen}
-                okText="Save"
-                cancelText="Cancel"
-                onSaved={fetchCatalog}
-            />
+            {uuid && (
+                <IngestedFilesSection
+                    catalogId={uuid}
+                    source={showSource}
+                    sourceRef={showSourceRef}
+                />
+            )}
+            {canUpdate && (
+                <EpisodeForm
+                    title="Edit Episode"
+                    data={editingEpisode}
+                    open={open}
+                    setOpen={setOpen}
+                    okText="Save"
+                    cancelText="Cancel"
+                    onSaved={fetchCatalog}
+                />
+            )}
         </MainBlock>
     );
 };

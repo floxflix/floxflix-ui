@@ -1,14 +1,32 @@
-import { createContext, ReactNode, useContext, useState, useEffect, useCallback } from "react";
+import { createContext, ReactNode, useContext, useState, useEffect, useCallback, useMemo } from "react";
 import { LoginController } from "../../controllers";
 import { SESSION_EXPIRED_EVENT } from "../../controllers/apiClient";
 import { useNavigate } from "react-router-dom";
+import {
+    canAccessDashboard as checkDashboardAccess,
+    hasPrivilege as checkPrivilege,
+    normalizePrivileges,
+    PrivilegeScope,
+} from "../../utils/privileges";
+
+interface SessionUser {
+    id?: string;
+    username?: string;
+    role?: string;
+    privileges?: string[];
+}
 
 interface AuthContextType {
     isAuthenticated: boolean;
     isLoading: boolean;
+    userId: string | null;
     username: string;
     userRole: string;
+    privileges: string[];
+    canAccessDashboard: boolean;
     error: string | null;
+    hasPrivilege: (scope?: PrivilegeScope | string) => boolean;
+    refreshAuth: () => Promise<void>;
     login: (username: string, password: string, role?: string) => Promise<void>;
     logout: () => Promise<void>;
 }
@@ -24,27 +42,37 @@ const loginCtrl = new LoginController();
 export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     const [isAuthenticated, setIsAuthenticated] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
+    const [userId, setUserId] = useState<string | null>(null);
     const [username, setUsername] = useState('None');
     const [userRole, setUserRole] = useState('viewer');
+    const [privileges, setPrivileges] = useState<string[]>([]);
     const [error, setError] = useState<string | null>(null);
     const navigate = useNavigate();
 
-    const applySession = useCallback((data: { username?: string; role?: string }) => {
+    const applySession = useCallback((data: SessionUser): string[] => {
+        const normalized = normalizePrivileges(data?.privileges);
         setIsAuthenticated(true);
+        setUserId(data?.id || null);
         setUsername(data?.username || 'None');
         setUserRole(data?.role || 'viewer');
+        setPrivileges(normalized);
         setError(null);
+        return normalized;
     }, []);
 
     const clearSession = useCallback((message: string | null = null) => {
         setIsAuthenticated(false);
+        setUserId(null);
         setUsername('None');
         setUserRole('viewer');
+        setPrivileges([]);
         setError(message);
     }, []);
 
-    const checkAuthentication = useCallback(async () => {
-        setIsLoading(true);
+    const checkAuthentication = useCallback(async (silent: boolean = false) => {
+        if (!silent) {
+            setIsLoading(true);
+        }
         setError(null);
         try {
             const res = await loginCtrl.checkAuth();
@@ -58,9 +86,15 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             console.error('Auth check failed:', err);
             clearSession('Authentication check failed');
         } finally {
-            setIsLoading(false);
+            if (!silent) {
+                setIsLoading(false);
+            }
         }
     }, [applySession, clearSession]);
+
+    const refreshAuth = useCallback(async () => {
+        await checkAuthentication(true);
+    }, [checkAuthentication]);
 
     useEffect(() => {
         checkAuthentication();
@@ -80,10 +114,27 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             setError(null);
             const res = await loginCtrl.login(username, password, role);
             if (res.status === 200) {
-                const actualRole = res.data.role || role;
-                applySession({ username: res.data.username, role: actualRole });
-                // Navigate based on role
-                if (actualRole === 'admin') {
+                let sessionUser: SessionUser = {
+                    id: res.data?.user?.id ?? res.data?.id,
+                    username: res.data?.user?.username ?? res.data?.username,
+                    role: res.data?.user?.role ?? res.data?.role ?? role,
+                    privileges: res.data?.user?.privileges ?? res.data?.privileges,
+                };
+
+                // Hydrate privileges via /auth/check when /auth/login omits them.
+                if (!Array.isArray(sessionUser.privileges)) {
+                    try {
+                        const checkRes = await loginCtrl.checkAuth();
+                        if (checkRes?.status === 200 && checkRes.data?.user) {
+                            sessionUser = checkRes.data.user;
+                        }
+                    } catch (checkErr) {
+                        console.error('Failed to hydrate session privileges:', checkErr);
+                    }
+                }
+
+                const nextPrivileges = applySession(sessionUser);
+                if (checkDashboardAccess(nextPrivileges)) {
                     navigate("/dashboard/home");
                 } else {
                     navigate("/");
@@ -112,12 +163,27 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         }
     };
 
+    const hasPrivilege = useCallback(
+        (scope?: PrivilegeScope | string) => checkPrivilege(privileges, scope),
+        [privileges]
+    );
+
+    const canAccessDashboard = useMemo(
+        () => checkDashboardAccess(privileges),
+        [privileges]
+    );
+
     const value: AuthContextType = {
         isAuthenticated,
         isLoading,
+        userId,
         username,
         userRole,
+        privileges,
+        canAccessDashboard,
         error,
+        hasPrivilege,
+        refreshAuth,
         login,
         logout
     };
@@ -135,4 +201,4 @@ export const useAuth = (): AuthContextType => {
         throw new Error('useAuth must be used within an AuthProvider');
     }
     return context;
-}; 
+};

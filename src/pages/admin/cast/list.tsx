@@ -7,6 +7,7 @@ import axios from "axios";
 import dayjs from "dayjs";
 import { CastController, CastMember } from "../../../controllers";
 import { CastForm } from "./create";
+import { useAuth } from "../../../components/authentication/authProvider";
 
 interface CastRow extends CastMember {
     key: string;
@@ -15,6 +16,10 @@ interface CastRow extends CastMember {
 const castCtrl = new CastController();
 
 export const CastList: React.FC = () => {
+    const { hasPrivilege } = useAuth();
+    const canCreate = hasPrivilege("cast:write");
+    const canUpdate = hasPrivilege("cast:update");
+    const canDelete = hasPrivilege("cast:delete");
     const [dataSource, setDataSource] = useState<CastRow[]>([]);
     const [loading, setLoading] = useState<boolean>(false);
     const [open, setOpen] = useState<boolean>(false);
@@ -127,31 +132,39 @@ export const CastList: React.FC = () => {
             render: (createdAt?: string) =>
                 createdAt ? dayjs(createdAt).format("YYYY-MM-DD") : "-",
         },
-        {
-            title: "Action",
-            key: "action",
-            render: (_, record) => (
-                <Space>
-                    <Tooltip title="Edit">
-                        <Button
-                            type="default"
-                            size="small"
-                            icon={<EditOutlined />}
-                            onClick={() => handleEdit(record)}
-                        />
-                    </Tooltip>
-                    <Tooltip title="Delete">
-                        <Button
-                            type="default"
-                            size="small"
-                            icon={<DeleteOutlined />}
-                            onClick={() => handleDelete(record)}
-                            danger
-                        />
-                    </Tooltip>
-                </Space>
-            ),
-        },
+        ...(canUpdate || canDelete
+            ? [
+                {
+                    title: "Action",
+                    key: "action",
+                    render: (_: unknown, record: CastRow) => (
+                        <Space>
+                            {canUpdate && (
+                                <Tooltip title="Edit">
+                                    <Button
+                                        type="default"
+                                        size="small"
+                                        icon={<EditOutlined />}
+                                        onClick={() => handleEdit(record)}
+                                    />
+                                </Tooltip>
+                            )}
+                            {canDelete && (
+                                <Tooltip title="Delete">
+                                    <Button
+                                        type="default"
+                                        size="small"
+                                        icon={<DeleteOutlined />}
+                                        onClick={() => handleDelete(record)}
+                                        danger
+                                    />
+                                </Tooltip>
+                            )}
+                        </Space>
+                    ),
+                },
+            ]
+            : []),
     ];
 
     return (
@@ -161,14 +174,16 @@ export const CastList: React.FC = () => {
                 loading={loading}
                 button={
                     <Space>
-                        <Button
-                            type="primary"
-                            size="middle"
-                            onClick={handleCreate}
-                            icon={<PlusSquareOutlined />}
-                        >
-                            Add
-                        </Button>
+                        {canCreate && (
+                            <Button
+                                type="primary"
+                                size="middle"
+                                onClick={handleCreate}
+                                icon={<PlusSquareOutlined />}
+                            >
+                                Add
+                            </Button>
+                        )}
                         <Button
                             type="default"
                             size="middle"
@@ -181,15 +196,17 @@ export const CastList: React.FC = () => {
             >
                 <SearchTable columns={columns} dataSource={dataSource} />
             </MainBlock>
-            <CastForm
-                title={editingMember ? "Edit Cast Member" : "Add Cast Member"}
-                open={open}
-                setOpen={handleModalOpenChange}
-                member={editingMember}
-                okText={editingMember ? "Save Changes" : "Save"}
-                cancelText="Cancel"
-                onSaved={fetchCast}
-            />
+            {(canCreate || canUpdate) && (
+                <CastForm
+                    title={editingMember ? "Edit Cast Member" : "Add Cast Member"}
+                    open={open}
+                    setOpen={handleModalOpenChange}
+                    member={editingMember}
+                    okText={editingMember ? "Save Changes" : "Save"}
+                    cancelText="Cancel"
+                    onSaved={fetchCast}
+                />
+            )}
         </>
     );
 };

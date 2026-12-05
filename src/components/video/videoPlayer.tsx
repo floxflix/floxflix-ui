@@ -4,35 +4,170 @@ import 'videojs-playlist';
 import React, { useEffect, useRef, useState } from "react";
 import { env } from "../../env";
 import { useNavigate, useParams } from 'react-router-dom';
+import { WatchProgress, WatchProgressController } from "../../controllers";
+import {
+    formatTimestamp,
+    getActiveViewerId,
+    getResumePosition,
+    progressKey,
+} from "../../utils/viewer";
+
+export interface PlayerSourceItem {
+    id: number | string;
+    src?: string;
+    file_path?: string;
+    uuid?: string;
+    type?: string;
+    poster?: string;
+    skip_intro_display_message?: string;
+    intro_start_time?: string;
+    intro_end_time?: string;
+    next_episode_time?: string;
+}
 
 interface VideoPlayerProps {
     id: string;
-    video: any | any[];
+    video: PlayerSourceItem | PlayerSourceItem[];
     title: string;
+    catalogId?: string;
+    seasonNumber?: number;
+    progressMap?: Record<string, WatchProgress>;
+    startFromBeginning?: boolean;
+    onProgressSaved?: (progress: WatchProgress) => void;
 }
 
-const timeToSeconds = (timeString: string) => {
+const SAVE_INTERVAL_MS = 15_000;
+const watchProgressCtrl = new WatchProgressController();
+
+const timeToSeconds = (timeString?: string) => {
     if (timeString) {
         const [hours, minutes, seconds] = timeString.split(':').map(Number);
         return hours * 3600 + minutes * 60 + seconds;
     }
     return 0;
-}
+};
 
-
-export const VideoPlayer: React.FC<VideoPlayerProps> = ({ id = "0", video, title }) => {
+export const VideoPlayer: React.FC<VideoPlayerProps> = ({
+    id = "0",
+    video,
+    title,
+    catalogId,
+    seasonNumber,
+    progressMap,
+    startFromBeginning = false,
+    onProgressSaved,
+}) => {
     const videoRef = useRef<HTMLVideoElement>(null);
     const playerRef = useRef<any>(null);
     const skipButtonRef = useRef<HTMLButtonElement | null>(null);
     const nextButtonRef = useRef<HTMLButtonElement | null>(null);
     const isLastItemRef = useRef(false);
     const [isFullscreen, setIsFullscreen] = useState(false);
+    const [resumeNotice, setResumeNotice] = useState<string | null>(null);
+    const resumeTimerRef = useRef<number | null>(null);
 
     const navigate = useNavigate();
     const { id: showId, season } = useParams();
 
+    const contentUuid = String(
+        catalogId || showId || (!Array.isArray(video) ? video?.uuid || video?.id : "") || ""
+    );
+    const activeSeasonNumber = seasonNumber ?? (season ? Number(season) : 0);
+
     const episodeParamRef = useRef<string>(String(id));
     episodeParamRef.current = String(id);
+
+    const progressMapRef = useRef<Record<string, WatchProgress>>(progressMap || {});
+    progressMapRef.current = progressMap || {};
+
+    const startFromBeginningRef = useRef<boolean>(startFromBeginning);
+    startFromBeginningRef.current = startFromBeginning;
+
+    const onProgressSavedRef = useRef(onProgressSaved);
+    onProgressSavedRef.current = onProgressSaved;
+
+    const activeItemRef = useRef<{ season: number; episode: number }>({
+        season: activeSeasonNumber,
+        episode: activeSeasonNumber > 0 ? Number(id) || 0 : 0,
+    });
+
+    const lastSavedAtRef = useRef<number>(0);
+    const lastSavedPosRef = useRef<number>(-1);
+    const resumedKeyRef = useRef<string | null>(null);
+
+    const clearResumeNotice = () => {
+        if (resumeTimerRef.current !== null) {
+            window.clearTimeout(resumeTimerRef.current);
+            resumeTimerRef.current = null;
+        }
+        setResumeNotice(null);
+    };
+
+    const reportProgress = (
+        force: boolean,
+        useBeacon: boolean = false,
+        overridePosition?: number
+    ) => {
+        const viewerId = getActiveViewerId();
+        const player = playerRef.current;
+        if (!viewerId || !contentUuid || !player || player.isDisposed?.()) {
+            return;
+        }
+
+        const rawPos = overridePosition !== undefined ? overridePosition : player.currentTime();
+        if (typeof rawPos !== "number" || !Number.isFinite(rawPos) || rawPos < 0) {
+            return;
+        }
+
+        // Avoid clobbering saved progress with 0s if closing before playback starts.
+        if (overridePosition === undefined && rawPos < 1) {
+            return;
+        }
+
+        const now = Date.now();
+        if (!force) {
+            if (now - lastSavedAtRef.current < SAVE_INTERVAL_MS) {
+                return;
+            }
+            if (Math.abs(rawPos - lastSavedPosRef.current) < 2) {
+                return;
+            }
+        }
+
+        lastSavedAtRef.current = now;
+        lastSavedPosRef.current = rawPos;
+
+        const payload = {
+            content_uuid: contentUuid,
+            season: activeItemRef.current.season,
+            episode: activeItemRef.current.episode,
+            position_seconds: Number(rawPos.toFixed(2)),
+        };
+
+        if (useBeacon) {
+            watchProgressCtrl.sendBeaconProgress(viewerId, payload);
+            return;
+        }
+
+        watchProgressCtrl
+            .upsertProgress(viewerId, payload)
+            .then((res) => {
+                if (res?.data) {
+                    onProgressSavedRef.current?.(res.data);
+                }
+            })
+            .catch(() => {
+                // Keep playback uninterrupted if progress API is unavailable.
+            });
+    };
+
+    const handleStartOver = () => {
+        clearResumeNotice();
+        if (playerRef.current && !playerRef.current.isDisposed?.()) {
+            playerRef.current.currentTime(0);
+            reportProgress(true, false, 0);
+        }
+    };
 
     const syncEpisodeUrl = (episodeId: string | number) => {
         if (!season || episodeId === undefined || episodeId === null) {
@@ -49,18 +184,17 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({ id = "0", video, title
         navigate(`/web/play/${showId}/season/${season}/episode/${target}`, { replace: true });
     };
 
-    let lastTap = 0;
-
     useEffect(() => {
-        if (playerRef.current) {
-            const currentItem = playerRef.current.playlist().findIndex((x: { id: Number; }) => Number(x.id) === Number(id));
+        if (playerRef.current && !playerRef.current.isDisposed?.()) {
+            const currentItem = playerRef.current.playlist().findIndex((x: { id: number | string }) => Number(x.id) === Number(id));
             if (currentItem >= 0) {
                 playerRef.current.playlist.currentItem(currentItem);
             }
         }
-    }, [id])
+    }, [id]);
 
     useEffect(() => {
+        let lastTap = 0;
         if (videoRef.current) {
             playerRef.current = videojs(videoRef.current, {
                 controls: true,
@@ -69,19 +203,17 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({ id = "0", video, title
             });
 
             playerRef.current.on('touchend', function (event: Event) {
-                const TargeElement = event.target as HTMLElement;
-                if (TargeElement.closest('.vjs-control-bar')) {
+                const targetElement = event.target as HTMLElement;
+                if (targetElement.closest('.vjs-control-bar')) {
                     return;
                 }
 
                 const currentTime = new Date().getTime();
                 const tapLength = currentTime - lastTap;
 
-                // Check if the delay between taps matches a double tap (under 300ms)
                 if (tapLength < 300 && tapLength > 0) {
-                    event.preventDefault(); // Prevent default mobile zooming behavior
+                    event.preventDefault();
 
-                    // Toggle fullscreen
                     if (!playerRef.current.isFullscreen()) {
                         playerRef.current.requestFullscreen();
                     } else {
@@ -90,19 +222,18 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({ id = "0", video, title
                 }
 
                 lastTap = currentTime;
-
-            })
+            });
 
             playerRef.current.on('fullscreenchange', function () {
                 setIsFullscreen(playerRef.current.isFullscreen());
             });
-            // Convert single source to array if needed
-            const sources = Array.isArray(video) ? video : [{
+
+            const sources: PlayerSourceItem[] = Array.isArray(video) ? video : [{
+                ...video,
                 id: 0,
                 src: `${env.VITE_STREAMAPI_URL}${env.VITE_STREAMAPI_PREFIX}/videos/stream/${video.file_path}`,
-                ...video
             }];
-            // Create playlist items
+
             const playlist = sources.map(source => ({
                 id: source.id,
                 name: title,
@@ -117,17 +248,27 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({ id = "0", video, title
                 poster: source.poster || "https://peach.blender.org/wp-content/uploads/title_anouncement.jpg",
             }));
 
-            //current video
-            const currentVideo = !Array.isArray(video) && video.type === "movie" ? 0 : sources.findIndex(x => Number(x.id) === Number(id));
+            const currentVideo = !Array.isArray(video) && video.type === "movie"
+                ? 0
+                : Math.max(0, sources.findIndex(x => Number(x.id) === Number(id)));
+
             let introStartTimeSeconds = timeToSeconds(sources[currentVideo]?.intro_start_time);
             let introEndTimeSeconds = timeToSeconds(sources[currentVideo]?.intro_end_time);
             let nextEpisodeOffset = timeToSeconds(sources[currentVideo]?.next_episode_time);
-            let skipIntroDisplayMessage = sources[currentVideo]?.skip_intro_display_message
-            // Initialize playlist
+            let skipIntroDisplayMessage = sources[currentVideo]?.skip_intro_display_message;
+
+            activeItemRef.current = {
+                season: activeSeasonNumber,
+                episode: activeSeasonNumber > 0 ? Number(sources[currentVideo]?.id) || 0 : 0,
+            };
+            resumedKeyRef.current = null;
+            lastSavedAtRef.current = 0;
+            lastSavedPosRef.current = -1;
+
             playerRef.current.playlist(playlist);
             playerRef.current.playlist.currentItem(currentVideo);
 
-            playerRef.current.on('playlistitem', function (_event: any, playlistItem: any, _index: number) {
+            playerRef.current.on('playlistitem', function (_event: Event, playlistItem: PlayerSourceItem) {
                 isLastItemRef.current = playerRef.current.playlist.currentIndex() === playerRef.current.playlist.lastIndex();
 
                 skipIntroDisplayMessage = playlistItem.skip_intro_display_message;
@@ -135,7 +276,50 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({ id = "0", video, title
                 introEndTimeSeconds = timeToSeconds(playlistItem.intro_end_time);
                 nextEpisodeOffset = timeToSeconds(playlistItem.next_episode_time);
 
+                activeItemRef.current = {
+                    season: activeSeasonNumber,
+                    episode: activeSeasonNumber > 0 ? Number(playlistItem.id) || 0 : 0,
+                };
+                resumedKeyRef.current = null;
+                lastSavedAtRef.current = 0;
+                lastSavedPosRef.current = -1;
+                clearResumeNotice();
+
                 syncEpisodeUrl(playlistItem.id);
+            });
+
+            // Seek on loadedmetadata (seeking earlier is silently ignored by browsers/HLS)
+            playerRef.current.on('loadedmetadata', function () {
+                const key = progressKey(activeItemRef.current.season, activeItemRef.current.episode);
+                if (resumedKeyRef.current === key || startFromBeginningRef.current) {
+                    return;
+                }
+                resumedKeyRef.current = key;
+
+                const saved = progressMapRef.current[key];
+                const resumeAt = getResumePosition(saved);
+                if (resumeAt === null) {
+                    return;
+                }
+
+                const duration = playerRef.current.duration();
+                const clampedTarget =
+                    typeof duration === "number" && Number.isFinite(duration) && duration > 1
+                        ? Math.min(resumeAt, Math.max(0, duration - 1))
+                        : resumeAt;
+
+                if (clampedTarget > 0) {
+                    playerRef.current.currentTime(clampedTarget);
+                    lastSavedPosRef.current = clampedTarget;
+                    setResumeNotice(formatTimestamp(saved.position_seconds));
+                    if (resumeTimerRef.current !== null) {
+                        window.clearTimeout(resumeTimerRef.current);
+                    }
+                    resumeTimerRef.current = window.setTimeout(() => {
+                        setResumeNotice(null);
+                        resumeTimerRef.current = null;
+                    }, 8000);
+                }
             });
 
             const createButton = (text: string, onClick: () => void) => {
@@ -148,10 +332,14 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({ id = "0", video, title
 
             playerRef.current.on('timeupdate', function () {
                 const currentTime = playerRef.current.currentTime();
+
+                // Throttled watch progress save (every 15s)
+                reportProgress(false);
+
                 // Handle Skip Intro button
                 if (currentTime >= introStartTimeSeconds && currentTime <= introEndTimeSeconds) {
                     if (!skipButtonRef.current) {
-                        const skipButton = createButton(skipIntroDisplayMessage, () => {
+                        const skipButton = createButton(skipIntroDisplayMessage || "Skip Intro", () => {
                             playerRef.current.currentTime(introEndTimeSeconds);
                         });
                         setTimeout(() => {
@@ -166,6 +354,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({ id = "0", video, title
                 if (!isLastItemRef.current && Math.floor(currentTime) === nextEpisodeOffset && nextEpisodeOffset > 0) {
                     if (!nextButtonRef.current) {
                         const nextButton = createButton('Next Episode', () => {
+                            reportProgress(true);
                             playerRef.current.playlist.next();
                         });
                         setTimeout(() => {
@@ -186,6 +375,14 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({ id = "0", video, title
                     playerRef.current.el().removeChild(nextButtonRef.current);
                     nextButtonRef.current = null;
                 }
+            });
+
+            playerRef.current.on('pause', function () {
+                reportProgress(true);
+            });
+
+            playerRef.current.on('seeked', function () {
+                reportProgress(true);
             });
 
             playerRef.current.on('useractive', function () {
@@ -209,19 +406,51 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({ id = "0", video, title
             });
 
             playerRef.current.on('ended', function () {
+                const duration = playerRef.current.duration();
+                const finalPos =
+                    typeof duration === "number" && Number.isFinite(duration) && duration > 0
+                        ? duration
+                        : playerRef.current.currentTime();
+                reportProgress(true, false, finalPos);
+
                 if (!isLastItemRef.current) {
                     playerRef.current.playlist.next();
                 }
-            })
+            });
         }
 
+        const handleVisibilityChange = () => {
+            if (document.visibilityState === "hidden") {
+                reportProgress(true, true);
+            }
+        };
+
+        const handlePageHide = () => {
+            reportProgress(true, true);
+        };
+
+        document.addEventListener("visibilitychange", handleVisibilityChange);
+        window.addEventListener("pagehide", handlePageHide);
+
         return () => {
-            if (playerRef.current) {
+            document.removeEventListener("visibilitychange", handleVisibilityChange);
+            window.removeEventListener("pagehide", handlePageHide);
+            clearResumeNotice();
+
+            if (playerRef.current && !playerRef.current.isDisposed?.()) {
+                const currentPos = playerRef.current.currentTime();
+                if (
+                    typeof currentPos === "number" &&
+                    Number.isFinite(currentPos) &&
+                    currentPos >= 1 &&
+                    Math.abs(currentPos - lastSavedPosRef.current) >= 2
+                ) {
+                    reportProgress(true, true, currentPos);
+                }
                 playerRef.current.dispose();
             }
         };
     }, [video]);
-
 
     return (
         <div style={{
@@ -229,11 +458,19 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({ id = "0", video, title
             maxWidth: isFullscreen ? '100%' : '1200px',
             margin: isFullscreen ? '0' : '0 auto',
         }}>
+            {resumeNotice && (
+                <div className="vjs-resume-banner">
+                    <span>Resumed from {resumeNotice}</span>
+                    <button type="button" onClick={handleStartOver}>
+                        Start over
+                    </button>
+                </div>
+            )}
             <video
                 ref={videoRef}
                 className="video-js vjs-default-skin"
                 style={{ width: "100%", height: "100%" }}
             />
         </div>
-    )
-}
+    );
+};

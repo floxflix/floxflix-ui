@@ -1,33 +1,43 @@
 import ReactDOM from 'react-dom/client'
 import App from './App.tsx'
-import { BrowserRouter as Router, Route, Routes } from 'react-router-dom'
+import { BrowserRouter as Router, Navigate, Route, Routes } from 'react-router-dom'
 import { ErrorPage } from './pages/admin/error/index.tsx'
 import './index.css'
-import { menuItems } from './constants.tsx'
+import { AppMenuItem, menuItems } from './constants.tsx'
 import { BlankPage } from './pages/admin/blankPage/index.tsx'
-import { AuthProvider } from './components/authentication/authProvider.tsx'
-import { ProtectedRoutes } from './components/authentication/protectedRoutes.tsx'
+import { AuthProvider, ProtectedRoutes, RequirePrivilege } from './components/authentication'
 import { Movies, Player, Users, Web } from './pages/web'
 import LoginForm from './pages/admin/login/index.tsx'
 import RegisterForm from './pages/admin/register/index.tsx'
 import { ThemeProvider } from './components/theme/themeProvider.tsx'
+import { DASHBOARD_PRIVILEGES } from './utils/privileges.ts'
 
-const getChildRoutes = (item: any) => {
-	if (item.ischild == 'true') {
-		return
+const wrapWithPrivilege = (item: AppMenuItem) => {
+	const page = item.component ? item.component : <BlankPage />;
+	if (!item.requiredPrivilege) {
+		return page;
 	}
+	return <RequirePrivilege scope={item.requiredPrivilege}>{page}</RequirePrivilege>;
+};
+
+const getChildRoutes = (item: AppMenuItem) => {
+	if (item.ischild === 'true') {
+		return null;
+	}
+
+	const element = wrapWithPrivilege(item);
 
 	if (item.children) {
-		return (<Route key={item.key}>
-			<Route path={item.to} element={item.component ? item.component : <BlankPage />} />
-			{item.children.map((child: any) => (
-				getChildRoutes(child)
-			))}
-		</Route>)
+		return (
+			<Route key={item.key}>
+				<Route path={item.to} element={element} />
+				{item.children.map((child) => getChildRoutes(child))}
+			</Route>
+		);
 	}
 
-	return <Route key={item.key} path={item.to} element={item.component ? item.component : <BlankPage />} />
-}
+	return <Route key={item.key} path={item.to} element={element} />;
+};
 
 const router = (
 	<ThemeProvider>
@@ -36,16 +46,31 @@ const router = (
 				<Routes>
 					<Route path='/' element={<ProtectedRoutes />} >
 						<Route index element={<Users />} />
-						<Route path="web" element={<Web />} errorElement={<ErrorPage />}>
+						<Route
+							path="web"
+							element={
+								<RequirePrivilege scope="catalog:read">
+									<Web />
+								</RequirePrivilege>
+							}
+							errorElement={<ErrorPage />}
+						>
 							<Route path="catalog" element={<Movies />} />
 							<Route path=':type/videos' element={<Movies />} />
 							<Route path='play/:id/season/:season/episode/:episode' element={<Player />} />
 							<Route path='play/:id' element={<Player />} />
 						</Route>
-						<Route path="dashboard" element={<App />} errorElement={<ErrorPage />}>
-							{menuItems.map((item) => {
-								return getChildRoutes(item)
-							})}
+						<Route
+							path="dashboard"
+							element={
+								<RequirePrivilege anyOf={DASHBOARD_PRIVILEGES}>
+									<App />
+								</RequirePrivilege>
+							}
+							errorElement={<ErrorPage />}
+						>
+							<Route index element={<Navigate to="/dashboard/home" replace />} />
+							{menuItems.map((item) => getChildRoutes(item))}
 						</Route>
 					</Route>
 					<Route path='/login' element={<LoginForm />} />

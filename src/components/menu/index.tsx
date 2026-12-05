@@ -61,17 +61,21 @@ export const MainMenu: React.FC<MainMenuProps> = ({ menuItems }) => {
     }
 
     const logout: MenuProps['items'] = [
-        {
-            key: 'web',
-            label: (
-                <Link to="/">
-                    <Space>
-                        <CrownOutlined />
-                        <span>Viewer Page</span>
-                    </Space>
-                </Link>
-            )
-        },
+        ...(auth.hasPrivilege('catalog:read')
+            ? [
+                {
+                    key: 'web',
+                    label: (
+                        <Link to="/">
+                            <Space>
+                                <CrownOutlined />
+                                <span>Viewer Page</span>
+                            </Space>
+                        </Link>
+                    )
+                },
+            ]
+            : []),
         {
             key: 'logout',
             label: (

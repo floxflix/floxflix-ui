@@ -8,6 +8,8 @@ import axios from "axios";
 import { CatalogController, CatalogItem } from "../../../controllers";
 import { env } from "../../../env";
 import { resolveVType } from "./vtypes";
+import { useAuth } from "../../../components/authentication/authProvider";
+import { IngestedFilesSection } from "./IngestedFilesSection";
 
 interface CatalogRow extends CatalogItem {
     key: string;
@@ -47,6 +49,8 @@ const getPosterUrl = (bgImage?: string): string | undefined => {
 };
 
 export const CatalogList: React.FC = () => {
+    const { hasPrivilege } = useAuth();
+    const canCreate = hasPrivilege("catalog:write");
     const [dataSource, setDataSource] = useState<CatalogRow[]>([]);
     const [loading, setLoading] = useState<boolean>(false);
     const [page, setPage] = useState<number>(1);
@@ -203,15 +207,17 @@ export const CatalogList: React.FC = () => {
                                     />
                                 </Link>
                             </Tooltip>
-                            <Tooltip title="Add Episode">
-                                <Link to={`/dashboard/catalog/${vtypeSlug}/add/${record.uuid}`}>
-                                    <Button
-                                        type="default"
-                                        icon={<PlusSquareOutlined />}
-                                        size="small"
-                                    />
-                                </Link>
-                            </Tooltip>
+                            {canCreate && (
+                                <Tooltip title="Add Episode">
+                                    <Link to={`/dashboard/catalog/${vtypeSlug}/add/${record.uuid}`}>
+                                        <Button
+                                            type="default"
+                                            icon={<PlusSquareOutlined />}
+                                            size="small"
+                                        />
+                                    </Link>
+                                </Tooltip>
+                            )}
                         </>
                     ) : (
                         <Tooltip title="View Details">
@@ -234,11 +240,13 @@ export const CatalogList: React.FC = () => {
                 title={label}
                 button={
                     <Space>
-                        <Link to={`/dashboard/catalog/${vtypeSlug}/add`}>
-                            <Button type="primary" size="middle" icon={<PlusSquareOutlined />}>
-                                Add
-                            </Button>
-                        </Link>
+                        {canCreate && (
+                            <Link to={`/dashboard/catalog/${vtypeSlug}/add`}>
+                                <Button type="primary" size="middle" icon={<PlusSquareOutlined />}>
+                                    Add
+                                </Button>
+                            </Link>
+                        )}
                         <Button
                             type="default"
                             size="middle"
@@ -323,6 +331,13 @@ export const CatalogList: React.FC = () => {
                                     {selectedItem.maturity_rating}
                                 </Descriptions.Item>
                             )}
+                            {selectedItem.source && (
+                                <Descriptions.Item label="Source">
+                                    <Tag color={selectedItem.source === "telegram" ? "blue" : "default"}>
+                                        {selectedItem.source}
+                                    </Tag>
+                                </Descriptions.Item>
+                            )}
                             <Descriptions.Item label="Genres" span={2}>
                                 {(selectedItem.genre || []).length > 0
                                     ? (selectedItem.genre || []).map((g) => (
@@ -341,6 +356,12 @@ export const CatalogList: React.FC = () => {
                                 {selectedItem.description || "-"}
                             </Descriptions.Item>
                         </Descriptions>
+                        <IngestedFilesSection
+                            catalogId={selectedItem.uuid || selectedItem.id}
+                            source={selectedItem.source}
+                            sourceRef={selectedItem.source_ref}
+                            compact
+                        />
                     </Spin>
                 ) : null}
             </Modal>

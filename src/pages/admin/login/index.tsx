@@ -46,7 +46,7 @@ const LoginForm: React.FC = () => {
     }
 
     if (auth.isAuthenticated) {
-        return <Navigate to={auth.userRole === 'admin' ? '/dashboard/home' : '/'} replace />;
+        return <Navigate to={auth.canAccessDashboard ? '/dashboard/home' : '/'} replace />;
     }
 
     const themeConfig = mode === 'dark' ? darkTheme : lightTheme;

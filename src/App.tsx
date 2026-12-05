@@ -1,42 +1,66 @@
-import { ConfigProvider, theme } from "antd"
-import { MainMenu } from "./components"
+import { useMemo } from "react";
+import { ConfigProvider, theme } from "antd";
+import { MainMenu } from "./components";
 import type { MenuProps } from 'antd';
 import { Link } from "react-router-dom";
-import { menuItems } from "./constants";
+import { AppMenuItem, menuItems } from "./constants";
 import { useTheme } from "./components/theme/themeProvider";
 import { lightTheme, darkTheme } from "./components/theme/themeConfig";
+import { useAuth } from "./components/authentication/authProvider";
+import { hasPrivilege } from "./utils/privileges";
 
 type MenuItem = Required<MenuProps>['items'][number];
 
-const getMenuChildren = (item: any) => {
+const buildMenuItem = (item: AppMenuItem, privileges: string[]): MenuItem | null => {
+	if (item.show === 'false') {
+		return null;
+	}
+
+	if (!hasPrivilege(privileges, item.requiredPrivilege)) {
+		return null;
+	}
+
 	if (item.children) {
-		const { children, ...rest } = item;
-		const childrenItems = children.filter((child: any) => child.show === 'true').map(getMenuChildren)
-		if (childrenItems.length === 0) {
+		const visibleChildren = item.children
+			.filter((child) => child.show === 'true')
+			.map((child) => buildMenuItem(child, privileges))
+			.filter((child): child is MenuItem => child !== null);
+
+		if (visibleChildren.length > 0) {
 			return {
-				...rest,
-				label: rest.to ? <Link to={rest.to}>{rest.label}</Link> : rest.label
-			}
-		} else {
-			return {
-				...item,
-				children: childrenItems
+				key: item.key,
+				icon: item.icon,
+				label: item.label,
+				children: visibleChildren,
 			};
 		}
-	}
-	return item.show === 'false' ? null : {
-		...item,
-		label: item.to ? <Link to={item.to}>{item.label}</Link> : item.label
-	};
-}
 
-const items: MenuItem[] = menuItems.map((item) => {
-	return getMenuChildren(item);
-});
+		// If all children were hidden route-only items (show === 'false'), link to the parent itself
+		const hadMenuChildren = item.children.some((child) => child.show === 'true');
+		if (hadMenuChildren) {
+			return null;
+		}
+	}
+
+	return {
+		key: item.key,
+		icon: item.icon,
+		label: item.to ? <Link to={item.to}>{item.label}</Link> : item.label,
+	};
+};
 
 function App() {
 	const { mode } = useTheme();
+	const { privileges } = useAuth();
 	const themeConfig = mode === 'dark' ? darkTheme : lightTheme;
+
+	const items: MenuItem[] = useMemo(
+		() =>
+			menuItems
+				.map((item) => buildMenuItem(item, privileges))
+				.filter((item): item is MenuItem => item !== null),
+		[privileges]
+	);
 
 	return (
 		<ConfigProvider
@@ -47,7 +71,7 @@ function App() {
 		>
 			<MainMenu menuItems={items} />
 		</ConfigProvider>
-	)
+	);
 }
 
-export default App
+export default App;

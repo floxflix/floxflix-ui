@@ -7,6 +7,8 @@ import { Link } from "react-router-dom";
 import axios from "axios";
 import dayjs from "dayjs";
 import { User, UsersController } from "../../../controllers";
+import { useAuth } from "../../../components/authentication/authProvider";
+import { ADMIN_WILDCARD, normalizePrivileges } from "../../../utils/privileges";
 
 interface UserRow extends User {
     key: string;
@@ -15,6 +17,10 @@ interface UserRow extends User {
 const usersCtrl = new UsersController();
 
 export const UsersList: React.FC = () => {
+    const { hasPrivilege } = useAuth();
+    const canCreate = hasPrivilege("users:write");
+    const canUpdate = hasPrivilege("users:update");
+    const canDelete = hasPrivilege("users:delete");
     const [dataSource, setDataSource] = useState<UserRow[]>([]);
     const [loading, setLoading] = useState<boolean>(false);
 
@@ -97,15 +103,36 @@ export const UsersList: React.FC = () => {
             title: "Privileges",
             dataIndex: "privileges",
             key: "privileges",
-            render: (privileges?: string[]) => (
-                <Space size={[4, 4]} wrap style={{ maxWidth: 240 }}>
-                    {(privileges || []).map((privilege) => (
-                        <Tag key={privilege} color="cyan" style={{ marginInlineEnd: 0 }}>
-                            {privilege}
-                        </Tag>
-                    ))}
-                </Space>
-            ),
+            render: (privileges?: string[]) => {
+                const normalized = normalizePrivileges(privileges);
+                if (normalized.length === 0) {
+                    return <span>-</span>;
+                }
+                if (normalized.includes(ADMIN_WILDCARD)) {
+                    return <Tag color="purple">All (*)</Tag>;
+                }
+                const maxVisible = 4;
+                const visible = normalized.slice(0, maxVisible);
+                const hidden = normalized.slice(maxVisible);
+                return (
+                    <Space size={[4, 4]} wrap style={{ maxWidth: 260 }}>
+                        {visible.map((privilege) => (
+                            <Tag
+                                key={privilege}
+                                color={privilege.endsWith(":*") ? "geekblue" : "cyan"}
+                                style={{ marginInlineEnd: 0 }}
+                            >
+                                {privilege}
+                            </Tag>
+                        ))}
+                        {hidden.length > 0 && (
+                            <Tooltip title={hidden.join(", ")}>
+                                <Tag style={{ marginInlineEnd: 0 }}>+{hidden.length} more</Tag>
+                            </Tooltip>
+                        )}
+                    </Space>
+                );
+            },
         },
         {
             title: "Role",
@@ -127,32 +154,40 @@ export const UsersList: React.FC = () => {
             render: (createdAt?: string) =>
                 createdAt ? dayjs(createdAt).format("YYYY-MM-DD") : "-",
         },
-        {
-            title: "Action",
-            key: "action",
-            render: (_, record) => (
-                <Space>
-                    <Tooltip title="Edit">
-                        <Link to={`/dashboard/users/edit/${record.id}`}>
-                            <Button
-                                type="default"
-                                size="small"
-                                icon={<EditOutlined />}
-                            />
-                        </Link>
-                    </Tooltip>
-                    <Tooltip title="Delete">
-                        <Button
-                            type="default"
-                            size="small"
-                            icon={<DeleteOutlined />}
-                            onClick={() => handleDelete(record)}
-                            danger
-                        />
-                    </Tooltip>
-                </Space>
-            ),
-        },
+        ...(canUpdate || canDelete
+            ? [
+                {
+                    title: "Action",
+                    key: "action",
+                    render: (_: unknown, record: UserRow) => (
+                        <Space>
+                            {canUpdate && (
+                                <Tooltip title="Edit">
+                                    <Link to={`/dashboard/users/edit/${record.id}`}>
+                                        <Button
+                                            type="default"
+                                            size="small"
+                                            icon={<EditOutlined />}
+                                        />
+                                    </Link>
+                                </Tooltip>
+                            )}
+                            {canDelete && (
+                                <Tooltip title="Delete">
+                                    <Button
+                                        type="default"
+                                        size="small"
+                                        icon={<DeleteOutlined />}
+                                        onClick={() => handleDelete(record)}
+                                        danger
+                                    />
+                                </Tooltip>
+                            )}
+                        </Space>
+                    ),
+                },
+            ]
+            : []),
     ];
 
     return (
@@ -161,11 +196,13 @@ export const UsersList: React.FC = () => {
             loading={loading}
             button={
                 <Space>
-                    <Link to="/dashboard/users/add">
-                        <Button type="primary" size="middle" icon={<PlusSquareOutlined />}>
-                            Add
-                        </Button>
-                    </Link>
+                    {canCreate && (
+                        <Link to="/dashboard/users/add">
+                            <Button type="primary" size="middle" icon={<PlusSquareOutlined />}>
+                                Add
+                            </Button>
+                        </Link>
+                    )}
                     <Button
                         type="default"
                         size="middle"
