@@ -11,7 +11,7 @@ type RetriableRequest = InternalAxiosRequestConfig & { _retried?: boolean };
 
 let refreshPromise: Promise<unknown> | null = null;
 
-const refreshSession = (): Promise<unknown> => {
+export const refreshSession = (): Promise<unknown> => {
     refreshPromise ??= axios
         .post(`${baseURL}/auth/token/refresh`, null, { withCredentials: true })
         .finally(() => {

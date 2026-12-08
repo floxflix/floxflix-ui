@@ -163,7 +163,7 @@ export const Player: React.FC = () => {
                     (Array.isArray(res.data) ? res.data : []).map((ep) => ({
                         id: ep.episode_number,
                         src: `${env.VITE_STREAMAPI_URL}${env.VITE_STREAMAPI_PREFIX}/videos/stream/${ep.file_path}`,
-                        poster: `${env.VITE_STREAMAPI_URL}${env.VITE_STREAMAPI_PREFIX}/videos/image/${ep.thumbail_path}`,
+                        poster: getImageBg(ep.thumbail_path || ""),
                         skip_intro_display_message: ep.skip_intro_display_message || "Skip Intro",
                         intro_start_time: ep.intro_start_time || "",
                         intro_end_time: ep.intro_end_time || "",

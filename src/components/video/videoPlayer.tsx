@@ -5,6 +5,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { env } from "../../env";
 import { useNavigate, useParams } from 'react-router-dom';
 import { WatchProgress, WatchProgressController } from "../../controllers";
+import { refreshSession, SESSION_EXPIRED_EVENT } from "../../controllers/apiClient";
 import {
     formatTimestamp,
     getActiveViewerId,
@@ -37,6 +38,7 @@ interface VideoPlayerProps {
 }
 
 const SAVE_INTERVAL_MS = 15_000;
+const AUTH_REFRESH_COOLDOWN_MS = 10_000;
 const watchProgressCtrl = new WatchProgressController();
 
 const timeToSeconds = (timeString?: string) => {
@@ -94,6 +96,8 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     const lastSavedAtRef = useRef<number>(0);
     const lastSavedPosRef = useRef<number>(-1);
     const resumedKeyRef = useRef<string | null>(null);
+    const lastAuthRefreshAtRef = useRef<number>(0);
+    const isRefreshingAuthRef = useRef<boolean>(false);
 
     const clearResumeNotice = () => {
         if (resumeTimerRef.current !== null) {
@@ -200,6 +204,58 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                 controls: true,
                 responsive: true,
                 fluid: true,
+                html5: {
+                    vhs: {
+                        withCredentials: true,
+                    },
+                },
+            });
+
+            // Refresh the cookie session if an HLS playlist/segment request returns 401.
+            playerRef.current.on('xhr-hooks-ready', function () {
+                const vhs = playerRef.current?.tech?.({ IWillNotUseThisInPlugins: true })?.vhs;
+                vhs?.xhr?.onResponse((_request: unknown, _error: unknown, response?: { statusCode?: number }) => {
+                    if (response?.statusCode !== 401 || isRefreshingAuthRef.current) {
+                        return;
+                    }
+
+                    const now = Date.now();
+                    if (now - lastAuthRefreshAtRef.current < AUTH_REFRESH_COOLDOWN_MS) {
+                        window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+                        return;
+                    }
+
+                    isRefreshingAuthRef.current = true;
+                    lastAuthRefreshAtRef.current = now;
+
+                    refreshSession()
+                        .then(() => {
+                            const player = playerRef.current;
+                            if (!player || player.isDisposed?.()) {
+                                return;
+                            }
+                            if (player.error()) {
+                                const resumeTime = player.currentTime();
+                                const currentIndex = player.playlist?.currentIndex?.();
+                                player.error(null);
+                                if (typeof currentIndex === "number" && currentIndex >= 0) {
+                                    player.playlist.currentItem(currentIndex);
+                                    if (typeof resumeTime === "number" && Number.isFinite(resumeTime) && resumeTime > 0) {
+                                        player.one('loadedmetadata', () => {
+                                            player.currentTime(resumeTime);
+                                        });
+                                    }
+                                    player.play?.()?.catch?.(() => {});
+                                }
+                            }
+                        })
+                        .catch(() => {
+                            window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+                        })
+                        .finally(() => {
+                            isRefreshingAuthRef.current = false;
+                        });
+                });
             });
 
             playerRef.current.on('touchend', function (event: Event) {
@@ -240,6 +296,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                 sources: [{
                     src: source.src,
                     type: 'application/x-mpegURL',
+                    withCredentials: true,
                 }],
                 skip_intro_display_message: source.skip_intro_display_message,
                 intro_start_time: source.intro_start_time,
@@ -468,6 +525,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
             )}
             <video
                 ref={videoRef}
+                crossOrigin="use-credentials"
                 className="video-js vjs-default-skin"
                 style={{ width: "100%", height: "100%" }}
             />
