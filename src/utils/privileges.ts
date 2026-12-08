@@ -1,4 +1,4 @@
-export type PrivilegeModule = "catalog" | "genres" | "cast" | "users" | "queue";
+export type PrivilegeModule = "catalog" | "viewer" | "genres" | "cast" | "users" | "queue" | "settings";
 
 export type PrivilegeAction = "read" | "write" | "update" | "delete" | "manage";
 
@@ -7,6 +7,10 @@ export type ConcretePrivilegeScope =
     | "catalog:write"
     | "catalog:update"
     | "catalog:delete"
+    | "viewer:read"
+    | "viewer:write"
+    | "viewer:update"
+    | "viewer:delete"
     | "genres:read"
     | "genres:write"
     | "genres:update"
@@ -21,7 +25,9 @@ export type ConcretePrivilegeScope =
     | "users:delete"
     | "users:manage"
     | "queue:read"
-    | "queue:manage";
+    | "queue:manage"
+    | "settings:read"
+    | "settings:manage";
 
 export type PrivilegeScope = "*" | `${PrivilegeModule}:*` | ConcretePrivilegeScope;
 
@@ -39,7 +45,7 @@ export interface PrivilegeModuleDefinition {
     actions: PrivilegeActionDefinition[];
 }
 
-export type RolePresetKey = "viewer" | "editor" | "admin";
+export type RolePresetKey = "viewer" | "member" | "editor" | "admin";
 
 export interface RolePreset {
     key: RolePresetKey;
@@ -51,7 +57,7 @@ export interface RolePreset {
 
 export const ADMIN_WILDCARD: PrivilegeScope = "*";
 
-export const DEFAULT_USER_PRIVILEGES: PrivilegeScope[] = ["catalog:read"];
+export const DEFAULT_USER_PRIVILEGES: PrivilegeScope[] = ["catalog:read", "viewer:read"];
 
 const ACTION_LABELS: Record<PrivilegeAction, string> = {
     read: "Read",
@@ -85,6 +91,12 @@ export const PRIVILEGE_MODULES: PrivilegeModuleDefinition[] = [
         "update",
         "delete",
     ]),
+    makeModule("viewer", "Viewers", "Viewer profiles CRUD, PIN & playback preferences", [
+        "read",
+        "write",
+        "update",
+        "delete",
+    ]),
     makeModule("genres", "Genres", "Genres CRUD", [
         "read",
         "write",
@@ -108,6 +120,10 @@ export const PRIVILEGE_MODULES: PrivilegeModuleDefinition[] = [
         "read",
         "manage",
     ]),
+    makeModule("settings", "Settings", "FFmpeg transcoding & runtime settings", [
+        "read",
+        "manage",
+    ]),
 ];
 
 export const ALL_PRIVILEGE_SCOPES: ConcretePrivilegeScope[] = PRIVILEGE_MODULES.flatMap(
@@ -115,29 +131,49 @@ export const ALL_PRIVILEGE_SCOPES: ConcretePrivilegeScope[] = PRIVILEGE_MODULES.
 );
 
 /**
- * Any privilege beyond basic viewer `catalog:read` grants access to the admin dashboard.
+ * Privileges strictly scoped to the viewer-facing experience (watching catalog
+ * content and managing one's own viewer profiles on the profile picker).
+ * Any privilege beyond these grants access to the admin dashboard.
  */
+const VIEWER_EXPERIENCE_SCOPES: readonly ConcretePrivilegeScope[] = [
+    "catalog:read",
+    "viewer:read",
+    "viewer:write",
+    "viewer:update",
+    "viewer:delete",
+];
+
 export const DASHBOARD_PRIVILEGES: ConcretePrivilegeScope[] = ALL_PRIVILEGE_SCOPES.filter(
-    (scope) => scope !== "catalog:read"
+    (scope) => !VIEWER_EXPERIENCE_SCOPES.includes(scope)
 );
 
 export const ROLE_PRESETS: RolePreset[] = [
     {
-        key: "viewer",
-        label: "Viewer",
-        description: "Watch catalog content (read-only)",
+        key: "member",
+        label: "Member",
+        description: "Watch catalog content and manage own viewer profiles",
         role: "viewer",
-        privileges: ["catalog:read"],
+        privileges: [
+            "catalog:read",
+            "viewer:read",
+            "viewer:write",
+            "viewer:update",
+            "viewer:delete",
+        ],
     },
     {
         key: "editor",
         label: "Editor",
-        description: "Manage catalog, genres, cast, and view queue",
+        description: "Manage catalog, viewer profiles, genres, cast, and view queue",
         role: "user",
         privileges: [
             "catalog:read",
             "catalog:write",
             "catalog:update",
+            "viewer:read",
+            "viewer:write",
+            "viewer:update",
+            "viewer:delete",
             "genres:read",
             "genres:write",
             "genres:update",
@@ -157,10 +193,10 @@ export const ROLE_PRESETS: RolePreset[] = [
 ];
 
 const LEGACY_FLAT_MAP = new Map<string, readonly PrivilegeScope[]>([
-    ["read", ["catalog:read"]],
-    ["write", ["catalog:write", "genres:write", "cast:write"]],
-    ["update", ["catalog:update", "genres:update", "cast:update"]],
-    ["delete", ["catalog:delete", "genres:delete", "cast:delete"]],
+    ["read", ["catalog:read", "viewer:read"]],
+    ["write", ["catalog:write", "viewer:write", "genres:write", "cast:write"]],
+    ["update", ["catalog:update", "viewer:update", "genres:update", "cast:update"]],
+    ["delete", ["catalog:delete", "viewer:delete", "genres:delete", "cast:delete"]],
     ["manage", ["*"]],
 ]);
 

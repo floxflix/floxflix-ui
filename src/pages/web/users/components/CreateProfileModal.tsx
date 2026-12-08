@@ -7,6 +7,7 @@ import {
     Viewer,
     ViewersController,
 } from "../../../../controllers";
+import { useAuth } from "../../../../components/authentication/authProvider";
 
 const { Option } = Select;
 
@@ -54,6 +55,9 @@ export const CreateProfileModal: React.FC<CreateProfileModalProps> = ({
     onSuccess,
 }) => {
     const isEdit = Boolean(viewer);
+    const { hasPrivilege } = useAuth();
+    const canUpdate = hasPrivilege("viewer:update");
+    const showPreferences = isEdit || canUpdate;
     const [formLoading, setFormLoading] = useState(false);
     const [form] = Form.useForm<ViewerFormData>();
     const selectedColor = Form.useWatch("color", form);
@@ -142,7 +146,7 @@ export const CreateProfileModal: React.FC<CreateProfileModalProps> = ({
                     values.preferred_subtitle_lang?.trim()
                 );
 
-                if (createdId && hasPreferences) {
+                if (createdId && canUpdate && hasPreferences) {
                     try {
                         await viewersController.updateViewer(createdId, {
                             max_maturity_rating: values.max_maturity_rating || undefined,
@@ -287,28 +291,32 @@ export const CreateProfileModal: React.FC<CreateProfileModalProps> = ({
                     </Select>
                 </Form.Item>
 
-                <Form.Item name="max_maturity_rating" label="Max Maturity Rating">
-                    <Select placeholder="No restriction" allowClear>
-                        <Option value="G">G</Option>
-                        <Option value="PG">PG</Option>
-                        <Option value="PG-13">PG-13</Option>
-                        <Option value="R">R</Option>
-                        <Option value="NC-17">NC-17</Option>
-                        <Option value="TV-Y">TV-Y</Option>
-                        <Option value="TV-G">TV-G</Option>
-                        <Option value="TV-PG">TV-PG</Option>
-                        <Option value="TV-14">TV-14</Option>
-                        <Option value="TV-MA">TV-MA</Option>
-                    </Select>
-                </Form.Item>
+                {showPreferences && (
+                    <>
+                        <Form.Item name="max_maturity_rating" label="Max Maturity Rating">
+                            <Select placeholder="No restriction" allowClear>
+                                <Option value="G">G</Option>
+                                <Option value="PG">PG</Option>
+                                <Option value="PG-13">PG-13</Option>
+                                <Option value="R">R</Option>
+                                <Option value="NC-17">NC-17</Option>
+                                <Option value="TV-Y">TV-Y</Option>
+                                <Option value="TV-G">TV-G</Option>
+                                <Option value="TV-PG">TV-PG</Option>
+                                <Option value="TV-14">TV-14</Option>
+                                <Option value="TV-MA">TV-MA</Option>
+                            </Select>
+                        </Form.Item>
 
-                <Form.Item name="preferred_audio_lang" label="Preferred Audio Language">
-                    <Input placeholder="e.g. en, es, ja (optional)" maxLength={16} />
-                </Form.Item>
+                        <Form.Item name="preferred_audio_lang" label="Preferred Audio Language">
+                            <Input placeholder="e.g. en, es, ja (optional)" maxLength={16} />
+                        </Form.Item>
 
-                <Form.Item name="preferred_subtitle_lang" label="Preferred Subtitle Language">
-                    <Input placeholder="e.g. en, es, off (optional)" maxLength={16} />
-                </Form.Item>
+                        <Form.Item name="preferred_subtitle_lang" label="Preferred Subtitle Language">
+                            <Input placeholder="e.g. en, es, off (optional)" maxLength={16} />
+                        </Form.Item>
+                    </>
+                )}
 
                 <Form.Item style={{ marginBottom: 0, textAlign: "right" }}>
                     <Button onClick={handleModalCancel} style={{ marginRight: 8 }}>

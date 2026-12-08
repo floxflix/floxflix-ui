@@ -17,6 +17,9 @@ const wrapWithPrivilege = (item: AppMenuItem) => {
 	if (!item.requiredPrivilege) {
 		return page;
 	}
+	if (Array.isArray(item.requiredPrivilege)) {
+		return <RequirePrivilege anyOf={item.requiredPrivilege}>{page}</RequirePrivilege>;
+	}
 	return <RequirePrivilege scope={item.requiredPrivilege}>{page}</RequirePrivilege>;
 };
 

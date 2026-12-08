@@ -3,6 +3,7 @@ import { LoginController } from "../../controllers";
 import { SESSION_EXPIRED_EVENT } from "../../controllers/apiClient";
 import { useNavigate } from "react-router-dom";
 import {
+    ADMIN_WILDCARD,
     canAccessDashboard as checkDashboardAccess,
     hasPrivilege as checkPrivilege,
     normalizePrivileges,
@@ -50,11 +51,14 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     const navigate = useNavigate();
 
     const applySession = useCallback((data: SessionUser): string[] => {
-        const normalized = normalizePrivileges(data?.privileges);
+        const role = data?.role || 'viewer';
+        const normalized = role.toLowerCase() === 'admin'
+            ? [ADMIN_WILDCARD]
+            : normalizePrivileges(data?.privileges);
         setIsAuthenticated(true);
         setUserId(data?.id || null);
         setUsername(data?.username || 'None');
-        setUserRole(data?.role || 'viewer');
+        setUserRole(role);
         setPrivileges(normalized);
         setError(null);
         return normalized;

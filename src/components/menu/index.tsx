@@ -61,12 +61,12 @@ export const MainMenu: React.FC<MainMenuProps> = ({ menuItems }) => {
     }
 
     const logout: MenuProps['items'] = [
-        ...(auth.hasPrivilege('catalog:read')
+        ...(auth.hasPrivilege('viewer:read') || auth.hasPrivilege('catalog:read')
             ? [
                 {
                     key: 'web',
                     label: (
-                        <Link to="/">
+                        <Link to={auth.hasPrivilege('viewer:read') ? '/' : '/web/catalog'}>
                             <Space>
                                 <CrownOutlined />
                                 <span>Viewer Page</span>

@@ -7,7 +7,7 @@ import { AppMenuItem, menuItems } from "./constants";
 import { useTheme } from "./components/theme/themeProvider";
 import { lightTheme, darkTheme } from "./components/theme/themeConfig";
 import { useAuth } from "./components/authentication/authProvider";
-import { hasPrivilege } from "./utils/privileges";
+import { hasAnyPrivilege, hasPrivilege } from "./utils/privileges";
 
 type MenuItem = Required<MenuProps>['items'][number];
 
@@ -16,8 +16,13 @@ const buildMenuItem = (item: AppMenuItem, privileges: string[]): MenuItem | null
 		return null;
 	}
 
-	if (!hasPrivilege(privileges, item.requiredPrivilege)) {
-		return null;
+	if (item.requiredPrivilege) {
+		const allowed = Array.isArray(item.requiredPrivilege)
+			? hasAnyPrivilege(privileges, item.requiredPrivilege)
+			: hasPrivilege(privileges, item.requiredPrivilege);
+		if (!allowed) {
+			return null;
+		}
 	}
 
 	if (item.children) {

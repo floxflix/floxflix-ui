@@ -104,6 +104,46 @@ export interface UpdateEpisodeResponse {
     message: string;
 }
 
+export type ConversionJobStatus =
+    | "pending"
+    | "processing"
+    | "completed"
+    | "failed"
+    | "cancelled";
+
+export interface ConversionQueueJob {
+    id?: string;
+    uuid: string;
+    input_path: string;
+    output_dir: string;
+    output_name: string;
+    content_type: CatalogContentType | string;
+    thumbail_path?: string;
+    duration_seconds?: number;
+    season?: number;
+    episode?: number;
+    status: ConversionJobStatus;
+    progress_percent?: number;
+    attempts?: number;
+    max_attempts?: number;
+    source?: string;
+    worker_id?: string;
+    error?: string;
+    queued_at: string;
+    completed_at?: string | null;
+}
+
+export interface QueueInfoResponse {
+    running: boolean;
+    total: number;
+    pending: number;
+    processing: number;
+    completed: number;
+    failed: number;
+    cancelled?: number;
+    jobs: ConversionQueueJob[];
+}
+
 export interface QueueStatusResponse {
     status: string;
     message?: string;
@@ -192,8 +232,8 @@ export class CatalogController {
         );
     }
 
-    async getQueueInfo(): Promise<AxiosResponse<Record<string, unknown>>> {
-        return await this.api.get<Record<string, unknown>>("/videos/queue/info");
+    async getQueueInfo(): Promise<AxiosResponse<QueueInfoResponse>> {
+        return await this.api.get<QueueInfoResponse>("/videos/queue/info");
     }
 
     async startQueue(): Promise<AxiosResponse<QueueStatusResponse>> {

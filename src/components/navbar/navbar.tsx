@@ -1,6 +1,6 @@
 import { Layout, Menu, Dropdown, Avatar, Space } from "antd";
 import type { MenuProps } from "antd";
-import { UserOutlined, LogoutOutlined, SearchOutlined, BellOutlined, DashboardOutlined } from "@ant-design/icons";
+import { UserOutlined, LogoutOutlined, SearchOutlined, BellOutlined, DashboardOutlined, SwapOutlined } from "@ant-design/icons";
 import React, { useEffect, useState } from "react";
 import { Link, Outlet } from "react-router-dom";
 import { useAuth } from "../authentication/authProvider";
@@ -18,7 +18,7 @@ export const WebNavbar: React.FC<NavbarProps> = ({
     logo,
     style
 }) => {
-    const { username, canAccessDashboard, logout } = useAuth();
+    const { username, canAccessDashboard, hasPrivilege, logout } = useAuth();
     const [scrolled, setScrolled] = useState(false);
 
     useEffect(() => {
@@ -44,6 +44,15 @@ export const WebNavbar: React.FC<NavbarProps> = ({
             label: localStorage.getItem("username") || username,
             disabled: true,
         },
+        ...(hasPrivilege('viewer:read')
+            ? [
+                {
+                    key: 'switch-profile',
+                    icon: <SwapOutlined />,
+                    label: <Link to="/">Switch Profile</Link>,
+                },
+            ]
+            : []),
         ...(canAccessDashboard
             ? [
                 {

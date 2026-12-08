@@ -1,10 +1,13 @@
 import React from 'react';
-import { TeamOutlined, HomeOutlined, PlayCircleOutlined, UserOutlined, VideoCameraOutlined } from '@ant-design/icons';
+import { Navigate } from 'react-router-dom';
+import { IdcardOutlined, TeamOutlined, HomeOutlined, PlayCircleOutlined, SettingOutlined, UserOutlined, VideoCameraOutlined } from '@ant-design/icons';
 import { Home } from './pages/admin/home';
 import { CatalogCreate, CatalogList, CatalogView } from './pages/admin/catalog';
 import { GenresList } from './pages/admin/genres';
 import { CastList } from './pages/admin/cast';
 import { UsersCreate, UsersEdit, UsersList } from './pages/admin/users';
+import { ViewersList } from './pages/admin/viewers';
+import { FFmpegSettingsPage } from './pages/admin/settings';
 import { PrivilegeScope } from './utils/privileges';
 
 export interface AppMenuItem {
@@ -13,7 +16,7 @@ export interface AppMenuItem {
     label: string;
     to: string;
     component?: React.ReactNode;
-    requiredPrivilege?: PrivilegeScope;
+    requiredPrivilege?: PrivilegeScope | PrivilegeScope[];
     ischild?: 'true' | 'false';
     show?: 'true' | 'false';
     children?: AppMenuItem[];
@@ -121,6 +124,33 @@ export const menuItems: AppMenuItem[] = [
                 requiredPrivilege: 'users:update',
                 ischild: 'false',
                 show: 'false'
+            }
+        ]
+    },
+    {
+        key: '/dashboard/viewers',
+        icon: <IdcardOutlined />,
+        label: 'Viewers',
+        to: '/dashboard/viewers',
+        component: <ViewersList />,
+        requiredPrivilege: 'viewer:read',
+    },
+    {
+        key: '/dashboard/settings',
+        icon: <SettingOutlined />,
+        label: 'Settings',
+        to: '/dashboard/settings',
+        component: <Navigate to="/dashboard/settings/ffmpeg" replace />,
+        requiredPrivilege: ['settings:read', 'settings:manage'],
+        children: [
+            {
+                key: '/dashboard/settings/ffmpeg',
+                label: 'Transcoding (FFmpeg)',
+                to: '/dashboard/settings/ffmpeg',
+                component: <FFmpegSettingsPage />,
+                requiredPrivilege: ['settings:read', 'settings:manage'],
+                ischild: 'false',
+                show: 'true'
             }
         ]
     }

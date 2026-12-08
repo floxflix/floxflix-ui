@@ -1,4 +1,4 @@
-import { Avatar, Button, Card, Space, Tooltip, Typography } from "antd";
+import { Avatar, Button, Card, Space, Tag, Tooltip, Typography } from "antd";
 import { UserOutlined, PlusOutlined, LockOutlined, EditOutlined, DeleteOutlined } from "@ant-design/icons";
 
 const { Title } = Typography;
@@ -9,8 +9,12 @@ interface ProfileCardProps {
     icon?: React.ReactNode;
     color?: string;
     usePin?: boolean;
+    status?: string;
+    maxMaturityRating?: string;
     isNewProfile?: boolean;
     manageMode?: boolean;
+    canEdit?: boolean;
+    canDelete?: boolean;
     onClick: (id: string) => void;
     onEdit?: (id: string) => void;
     onDelete?: (id: string) => void;
@@ -22,14 +26,29 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
     icon = <UserOutlined />,
     color = "#1890ff",
     usePin = false,
+    status,
+    maxMaturityRating,
     isNewProfile = false,
     manageMode = false,
+    canEdit = true,
+    canDelete = true,
     onClick,
     onEdit,
     onDelete,
 }) => {
     const cardIcon = isNewProfile ? <PlusOutlined /> : icon;
     const cardColor = isNewProfile ? "#52c41a" : color;
+    const isInactive = !isNewProfile && status?.toLowerCase() === "inactive";
+
+    const handleCardClick = () => {
+        if (manageMode && !isNewProfile) {
+            if (canEdit && onEdit) {
+                onEdit(id);
+            }
+            return;
+        }
+        onClick(id);
+    };
 
     return (
         <Card
@@ -46,9 +65,10 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
                 boxShadow: "0 8px 32px rgba(0, 0, 0, 0.3)",
                 transform: "scale(1)",
                 position: "relative",
+                opacity: isInactive ? 0.65 : 1,
             }}
             className="user-card"
-            onClick={() => (manageMode && !isNewProfile && onEdit ? onEdit(id) : onClick(id))}
+            onClick={handleCardClick}
         >
             {!isNewProfile && usePin && (
                 <Tooltip title="PIN protected">
@@ -79,32 +99,51 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
                     fontSize: "1rem",
                     color: "#ffffff",
                 }}
+                ellipsis={{ tooltip: name }}
             >
                 {name}
             </Title>
-            {manageMode && !isNewProfile && (
+            {!isNewProfile && (maxMaturityRating || isInactive) && (
+                <Space size={4} wrap style={{ marginTop: "0.4rem", justifyContent: "center" }}>
+                    {maxMaturityRating && (
+                        <Tag color="geekblue" style={{ marginInlineEnd: 0, fontSize: 11 }}>
+                            {maxMaturityRating}
+                        </Tag>
+                    )}
+                    {isInactive && (
+                        <Tag style={{ marginInlineEnd: 0, fontSize: 11 }}>
+                            Inactive
+                        </Tag>
+                    )}
+                </Space>
+            )}
+            {manageMode && !isNewProfile && (canEdit || canDelete) && (
                 <Space style={{ marginTop: "0.75rem" }}>
-                    <Tooltip title="Edit profile">
-                        <Button
-                            size="small"
-                            icon={<EditOutlined />}
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                onEdit?.(id);
-                            }}
-                        />
-                    </Tooltip>
-                    <Tooltip title="Delete profile">
-                        <Button
-                            size="small"
-                            danger
-                            icon={<DeleteOutlined />}
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                onDelete?.(id);
-                            }}
-                        />
-                    </Tooltip>
+                    {canEdit && (
+                        <Tooltip title="Edit profile">
+                            <Button
+                                size="small"
+                                icon={<EditOutlined />}
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    onEdit?.(id);
+                                }}
+                            />
+                        </Tooltip>
+                    )}
+                    {canDelete && (
+                        <Tooltip title="Delete profile">
+                            <Button
+                                size="small"
+                                danger
+                                icon={<DeleteOutlined />}
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    onDelete?.(id);
+                                }}
+                            />
+                        </Tooltip>
+                    )}
                 </Space>
             )}
         </Card>

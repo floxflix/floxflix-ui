@@ -140,8 +140,14 @@ export const UsersList: React.FC = () => {
             key: "role",
             render: (role?: string) => {
                 const displayRole = role || "user";
+                const color =
+                    displayRole === "admin"
+                        ? "purple"
+                        : displayRole === "user"
+                            ? "blue"
+                            : "gold";
                 return (
-                    <Tag color={displayRole === "admin" ? "purple" : "gold"}>
+                    <Tag color={color}>
                         {displayRole}
                     </Tag>
                 );
