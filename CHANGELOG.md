@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.1] - 2026-12-07
+
+### Added
+- **Admin dashboard overview** (`src/pages/admin/home/index.tsx`): Replaced the placeholder home screen with KPI stat cards (catalog, viewers, genres, cast, users, queue), quick actions, live conversion queue status with worker start and finished-job cleanup controls, active FFmpeg transcoding profile summary, and recently added catalog table.
+- **Admin viewer management** (`/dashboard/viewers`): Added full viewers CRUD (`ViewersList`, `ViewerForm`) with profile details drawer, PIN/maturity/language preferences, and quick-launch into the web client.
+- **FFmpeg transcoding settings** (`/dashboard/settings/ffmpeg`): Added `SettingsController` and an admin configuration UI (`FFmpegSettingsPage`) with 6 hardware presets (Raspberry Pi / ARM SBC, Low-Spec PC / NAS, Smart TV Compatible, Mini-PC / VAAPI, High-Spec / NVENC, Apple Silicon / VideoToolbox), video/audio stream-copy & encode controls, subtitle extraction policy, adaptive bitrate (ABR) ladder editor, HLS output settings, live command preview, and reset-to-defaults.
+- **Scoped module:action privileges** (`src/utils/privileges.ts`, `RequirePrivilege`, `PrivilegesSelector`): Added granular `module:action` permissions across `catalog`, `viewer`, `genres`, `cast`, `users`, `queue`, and `settings` with wildcard (`*`, `module:*`) and legacy flat-privilege normalization, grouped checkbox selector, and Member / Editor / Admin role presets.
+- **Watch progress & Continue Watching** (`WatchProgressController`, `src/utils/viewer.ts`): Added viewer UUID persistence, throttled playback progress reporting (15s interval, pause, seek, episode end, and `navigator.sendBeacon` on `pagehide`/`visibilitychange`), automatic resume on `loadedmetadata` with a "Resumed from / Start over" banner, TV show hero Resume / Start Over actions, episode watched markers, and a removable "Continue Watching" row on the web catalog.
+- **Ingested files ledger** (`src/pages/admin/catalog/IngestedFilesSection.tsx`): Added deduplication lock inspection and removal to admin movie detail modals and TV show views.
+- **Authenticated HLS streaming**: Configured video.js VHS requests and `<video>` elements with `withCredentials` / `crossOrigin="use-credentials"` and automatic 401 session-refresh recovery with cooldown.
+
+### Changed
+- **Viewer picker & navbar**: Enforced `viewer:*` and `catalog:read` privileges on the profile picker, added PIN-protected lock badges, maturity rating / inactive tags, a "Switch Profile" item in the web navbar dropdown, and Dashboard / Logout actions on the profile picker.
+
 ## [1.1.0] - 2026-12-02
 
 ### Added

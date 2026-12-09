@@ -1,6 +1,6 @@
 # Contributing to floxflix-ui
 
-Thanks for your interest in contributing! This repository contains the admin dashboard and web client for [FloxFlix](https://github.com/elvis-segovia/floxflix), the self-hosted video streaming API. Contributions of all kinds are welcome: bug reports, feature ideas, documentation fixes, translations and code.
+Thanks for your interest in contributing! This repository contains the admin dashboard and web client for [FloxFlix](https://github.com/floxflix/floxflix), the self-hosted video streaming API. Contributions of all kinds are welcome: bug reports, feature ideas, documentation fixes, translations and code.
 
 ## Ways to contribute
 
@@ -9,19 +9,19 @@ Thanks for your interest in contributing! This repository contains the admin das
 - **Improve the docs** — README fixes, setup guides and screenshots are always appreciated.
 - **Pick up an issue** — issues labeled [`good first issue`](../../issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) or [`help wanted`](../../issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22) are a great place to start. Comment on the issue so we don't duplicate work.
 
-If your change affects the API (endpoints, auth, streaming), it probably belongs in the [FloxFlix backend repo](https://github.com/elvis-segovia/floxflix) instead — feel free to open an issue there.
+If your change affects the API (endpoints, auth, streaming), it probably belongs in the [FloxFlix backend repo](https://github.com/floxflix/floxflix) instead — feel free to open an issue there.
 
 ## Development setup
 
 ### Prerequisites
 
 - Node.js 22+
-- A running [FloxFlix API](https://github.com/elvis-segovia/floxflix) instance (this UI is a thin client and does not work without it). Make sure the API's CORS origin includes `http://localhost:5173`.
+- A running [FloxFlix API](https://github.com/floxflix/floxflix) instance (this UI is a thin client and does not work without it). Make sure the API's CORS origin includes `http://localhost:5173`.
 
 ### Getting started
 
 ```bash
-git clone https://github.com/elvis-segovia/floxflix-ui.git
+git clone https://github.com/floxflix/floxflix-ui.git
 cd floxflix-ui
 cp .env.example .env.local   # point VITE_STREAMAPI_URL at your API
 npm install
@@ -43,10 +43,11 @@ The dev server runs at `http://localhost:5173` with hot reload.
 
 ```
 src/
-  components/   Shared UI: auth, crud, menu, navbar, video player, theme
-  pages/admin/  Dashboard pages (home, catalog, categories, cast, users, login)
-  pages/web/    Viewer-facing pages (home, movies, series, player, profiles)
-  controllers/  API clients
+  components/   Shared UI: auth, crud, menu, navbar, searchTable, video player, theme
+  pages/admin/  Dashboard pages (home, catalog, genres, cast, users, viewers, settings, login, register)
+  pages/web/    Viewer-facing pages (home, movies, player, profiles)
+  controllers/  Typed API clients
+  utils/        Scoped privilege and active viewer / resume helpers
   constants.tsx Menu definitions and route metadata
   strings.ts    Localized labels
 ```

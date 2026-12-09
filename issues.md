@@ -1,113 +1,15 @@
 # Draft issues — floxflix-ui
 
 Ready to paste into GitHub. Bugs follow `.github/ISSUE_TEMPLATE/bug_report.yml`, features follow `feature_request.yml`.
-Line references are against `f360920`.
+Originally drafted against `f360920`; status audited against `v1.1.1` (`73d6bee`).
 
----
-
-## 1. [Bug]: Playing an episode shows "Video not available"
-
-**Area:** Web client / player
-
-**What happened?**
-Opening a TV show episode (`/web/play/:id/season/:season/episode/:episode`) always renders the "Video not available" empty state instead of the player, even though the episode request succeeds.
-
-**Steps to reproduce**
-1. Log in and pick a viewer profile
-2. Go to TV Shows → open a series
-3. Click any episode card
-4. The page shows "Video not available"
-
-**Expected behavior**
-The player loads with the season's episodes as the playlist, starting at the selected episode.
-
-**Notes**
-`src/pages/web/player/index.tsx:65-94` — when the `season` param is present the effect calls `getEpisode()` and only fills `sources`; `video` is never set. The guard at `src/pages/web/player/index.tsx:104` (`if (error || !video)`) then short-circuits before the player renders. The show details need to be fetched alongside the episode list (or the guard relaxed to `!video && sources.length === 0`).
-
----
-
-## 2. [Bug]: Cast page is always empty and "Add" leads nowhere
-
-**Area:** Admin dashboard
-
-**What happened?**
-Dashboard → Cast always shows an empty table, regardless of how much cast data the API holds. Clicking "Add" navigates to a blank page.
-
-**Steps to reproduce**
-1. Create cast entries via the API
-2. Log in to the dashboard → Cast
-3. Table is empty
-4. Click "Add" → blank page
-
-**Expected behavior**
-The table lists cast from `GET /cast`, and "Add" opens a create form.
-
-**Notes**
-- `src/pages/admin/cast/list.tsx:8` initialises `dataSource` and never calls `CastController.listCast()` — the setter is even parked as `_setDataSource`. `CastController` (`src/controllers/castController.ts`) has full CRUD available and unused.
-- The "Add" button links to `/dashboard/cast/add` (`src/pages/admin/cast/list.tsx:62`), but `menuItems` has no child route for it (`src/constants.tsx:70-76`), so the router falls through to `BlankPage`.
-
----
-
-## 3. [Bug]: Edit and Delete buttons do nothing in Catalog, Episodes, Genres and Cast tables
-
-**Area:** Admin dashboard
-
-**What happened?**
-The row action buttons render with tooltips but have no click handler, so nothing happens. Only Users → Delete is wired up.
-
-**Steps to reproduce**
-1. Dashboard → Catalog → Movies
-2. Click Edit or Delete on any row
-3. Nothing happens; no request, no confirmation
-
-**Expected behavior**
-Edit opens the corresponding form pre-filled; Delete asks for confirmation (like `UsersList` does with `Modal.confirm`) and removes the item.
-
-**Notes**
-Inert buttons: `src/pages/admin/catalog/list.tsx:118-134` (Edit for movies, Delete), `src/pages/admin/catalog/view.tsx:108-115` (episode Delete), `src/pages/admin/genres/list.tsx:66-80`, `src/pages/admin/cast/list.tsx:40-54`.
-`CatalogController` (`src/controllers/catalogController.ts`) has no `deleteVideo` / `deleteEpisode` / `updateVideo` method yet, so catalog deletion needs API methods added too. `UsersList.handleDelete` (`src/pages/admin/users/list.tsx:24-42`) is the pattern to copy.
-
----
-
-## 4. [Bug]: Controllers capture the auth token at construction, so requests can go out with `Bearer null`
-
-**Area:** Login / authentication
-
-**What happened?**
-Every controller builds its axios instance once, reading `localStorage.getItem('authToken')` at construction time. Most controllers are instantiated at module scope, which happens at import time — before login on a cold load. Those instances keep sending the token that existed then (often `Bearer null`), and never pick up a refreshed token.
-
-**Steps to reproduce**
-1. Open the app in a fresh browser session (no stored token)
-2. Log in
-3. Navigate to Catalog — the request carries the header built at import time, not the new token
-4. Same after `POST /auth/token/refresh` issues a new token
-
-**Expected behavior**
-Each request sends the current token.
-
-**Notes**
-`src/controllers/catalogController.ts:8-13`, and the same pattern in `usersController.ts`, `viewersController.ts`, `genresController.ts`, `castController.ts`. Module-scope instances: `src/pages/admin/catalog/list.tsx:9`, `src/pages/web/movies/index.tsx:7`, `src/pages/web/player/index.tsx:31`, `src/pages/admin/genres/list.tsx:9`.
-Fix shape: one shared axios instance with a request interceptor that reads the token per request (and a 401 response interceptor that triggers refresh). Worth deciding at the same time whether the token belongs in `localStorage` at all — the README advertises "JWT cookie authentication", and a cookie-based flow would remove the XSS exposure.
-
----
-
-## 5. [Bug]: AuthProvider fires two authentication checks on every mount
-
-**Area:** Login / authentication
-
-**What happened?**
-`AuthProvider` has two effects that both run `checkAuth()` on mount, so every page load sends at least two `GET /auth/check` requests — and two `POST /auth/token/refresh` requests when the first check fails.
-
-**Steps to reproduce**
-1. Open dev tools → Network
-2. Load any page of the app
-3. Two `/auth/check` calls; with an expired token, two `/auth/token/refresh` calls
-
-**Expected behavior**
-One check per mount, one refresh attempt on failure.
-
-**Notes**
-`src/components/authentication/authProvider.tsx:78-116` (mount effect) and `:118-120` (effect on `checkAuthentication`, which is a `useCallback` keyed on `navigate`). The two branches also duplicate the same ~20 lines of state-setting three times over; collapsing them into one helper would make the retry path much easier to follow. Double refresh calls are a real hazard if the API rotates refresh tokens.
+### Resolved since `f360920`
+- **#1 [Bug]: Playing an episode shows "Video not available"** — Fixed: `src/pages/web/player/index.tsx` now fetches catalog details and season episodes in separate effects.
+- **#2 [Bug]: Cast page is always empty and "Add" leads nowhere** — Fixed: `src/pages/admin/cast/list.tsx` loads cast from `CastController` and uses a modal form (`CastForm`).
+- **#3 [Bug]: Edit and Delete buttons do nothing in Catalog, Episodes, Genres and Cast tables** — Fixed in `v1.1.0`: wired edit/delete actions and confirmation modals across Catalog, Episodes, Genres, and Cast.
+- **#4 [Bug]: Controllers capture the auth token at construction** — Fixed in `v1.0.3`: all controllers share `createApiClient()` (`src/controllers/apiClient.ts`) using cookie authentication (`withCredentials: true`) and a 401 session-refresh interceptor.
+- **#5 [Bug]: AuthProvider fires two authentication checks on every mount** — Fixed in `v1.0.3`: single `useEffect` calling `checkAuthentication`.
+- **#12 [Feature]: Keep the catalog hero and "Trending Now" row stable between renders** — Fixed in `v1.1.1`: `featured` and `trending` are memoized with `useMemo` keyed on `[videos]` in `src/pages/web/movies/index.tsx`.
 
 ---
 
@@ -207,23 +109,5 @@ Several files are placeholders or copy-paste leftovers, which makes the codebase
 **Proposed solution**
 - `src/pages/web/series/index.tsx` renders the literal string `hello` and is not exported from `src/pages/web/index.tsx` — delete it or implement it.
 - `src/pages/admin/forms/demoForm.tsx` and `modalForm.tsx` are Ant Design demos with hardcoded "Demo" options.
-- `console.log(playerRef.current)` at `src/components/video/videoPlayer.tsx:33`.
-- `record.type === "tvshow"` branches copy-pasted into the Genres and Users tables, where rows have no `type` field and the branch can never render (`src/pages/admin/genres/list.tsx:55`, `src/pages/admin/users/list.tsx:87`).
 - The commented-out role redirect in `src/components/authentication/protectedRoutes.tsx:18-21`.
-- `/logout` is routed to `<ErrorPage />` (`src/main.tsx:51`).
-- Missing `key` on the privilege tags at `src/pages/admin/users/list.tsx:69-71` (React console warning).
-
----
-
-## 12. [Feature]: Keep the catalog hero and "Trending Now" row stable between renders
-
-**Area:** Web client / player
-
-**What problem does this solve?**
-The hero title and the contents of the "Trending Now" row are picked with `Math.random()` during render, so they change on every re-render — including when the user just navigates back to the page. It reads like a glitch rather than a curated row.
-
-**Proposed solution**
-Memoise the selection per fetch (`useMemo` keyed on the video list), or better, drive "Trending" from real data. Sorting a copy with `() => Math.random() - 0.5` is also a biased shuffle; a Fisher–Yates helper would be more honest if randomness is kept.
-
-**Notes**
-`src/pages/web/movies/index.tsx:44-48`. The same fetch also swallows failures — `.then().finally()` with no `.catch()`, so an API error shows the "Nothing here yet" empty state instead of an error (`src/pages/web/movies/index.tsx:16-22`).
+- `/logout` is routed to `<ErrorPage />` (`src/main.tsx:81`).

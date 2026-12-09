@@ -2,7 +2,7 @@
 
 # 🎬 FloxFlix UI
 
-**Admin dashboard and web client for [FloxFlix](https://github.com/elvis-segovia/floxflix) — the self-hosted video streaming platform.**
+**Admin dashboard and web client for [FloxFlix](https://github.com/floxflix/floxflix) — the self-hosted video streaming platform.**
 
 Manage your catalog of movies and TV shows, and give your users a clean, Netflix-style viewing experience with HLS playback. Your media, your server, your rules.
 
@@ -32,23 +32,26 @@ Manage your catalog of movies and TV shows, and give your users a clean, Netflix
 
 ## Features
 
-**For viewers** (`/`)
+**For viewers** (`/` & `/web/*`)
 - 🍿 Netflix-style browsing for movies and TV series
-- ▶️ HLS streaming with [video.js](https://videojs.com/), including episode playlists
+- ⏱️ Continue Watching row with progress bars, automatic playback resume (with "Start over"), and episode watched badges
+- ▶️ Authenticated HLS streaming with [video.js](https://videojs.com/) (cookie auth with automatic 401 session refresh) and episode playlists
 - ⏭️ "Next episode" prompt near the end of an episode, with configurable offset
 - ⏩ Skip-intro button with customizable message
-- 👤 Viewer profiles
+- 👤 Viewer profiles with profile switching, manage mode (create / edit / delete), maturity ratings, and PIN-lock indicators
 
 **For admins** (`/dashboard`)
-- 🎞️ Full catalog management: movies and TV shows (add / edit / list)
-- 🗂️ Categories and cast management
-- 👥 User administration
-- 🔐 JWT cookie authentication backed by the FloxFlix API
+- 📊 Operations dashboard with KPI cards, live conversion queue controls (worker start & cleanup), active FFmpeg profile summary, and recent catalog activity
+- 🎞️ Full catalog management: movies, TV shows, and episodes (add / edit / delete / list) with an ingested-files deduplication ledger
+- ⚙️ FFmpeg transcoding settings with 6 hardware presets (Raspberry Pi, Low-Spec NAS, Smart TV, VAAPI, NVENC, Apple Silicon), stream-copy & ABR ladder controls, HLS options, and live command preview
+- 🗂️ Genres, cast, viewer profiles, and user administration
+- 🛡️ Scoped `module:action` privileges (`catalog`, `viewer`, `genres`, `cast`, `users`, `queue`, `settings`) with Member / Editor / Admin role presets
+- 🔐 JWT cookie authentication with automatic session refresh backed by the FloxFlix API
 - 🌗 Ant Design 5 theming
 
 ## Quick start
 
-> **Note:** this UI is a thin client for the [FloxFlix API](https://github.com/elvis-segovia/floxflix) — you need a running API instance first (see [Backend dependency](#backend-dependency)).
+> **Note:** this UI is a thin client for the [FloxFlix API](https://github.com/floxflix/floxflix) — you need a running API instance first (see [Backend dependency](#backend-dependency)).
 
 ### Running with Docker
 
@@ -136,9 +139,9 @@ Configuration is resolved at runtime, with build-time values as a fallback:
 ## Tech stack
 
 - [React 18](https://react.dev/) + [TypeScript](https://www.typescriptlang.org/)
-- [Vite](https://vitejs.dev/) for dev server and build
+- [Vite 8](https://vitejs.dev/) for dev server and build
 - [Ant Design 5](https://ant.design/) for UI components and theming
-- [React Router 6](https://reactrouter.com/) for routing
+- [React Router 7](https://reactrouter.com/) for routing
 - [video.js](https://videojs.com/) + `videojs-playlist` for HLS playback
 - [axios](https://axios-http.com/) for API calls
 - nginx (Alpine) for production serving
@@ -147,11 +150,12 @@ Configuration is resolved at runtime, with build-time values as a fallback:
 
 ```
 src/
-  components/        Shared UI: auth, crud, menu, navbar, video player, theme
+  components/        Shared UI: auth, crud, menu, navbar, searchTable, video player, theme
   pages/
-    admin/           Dashboard pages (home, catalog, categories, cast, users, login)
-    web/             Viewer-facing pages (home, movies, series, player, users)
-  controllers/       API clients
+    admin/           Dashboard pages (home, catalog, genres, cast, users, viewers, settings, login, register)
+    web/             Viewer-facing pages (home, movies, player, profiles)
+  controllers/       Typed API clients (catalog, watchProgress, viewers, users, genres, cast, settings, login)
+  utils/             Scoped privilege helpers and active viewer / resume utilities
   constants.tsx      Menu definitions and route metadata
   strings.ts         Localized labels
   App.tsx            Root: theme + menu wiring
@@ -173,15 +177,16 @@ docker-entrypoint.sh Generates config.js from runtime env vars at container star
 
 ## Routing
 
-| Route          | What it serves                                              |
-| -------------- | ----------------------------------------------------------- |
-| `/`            | Web client: home, movies, series, player, viewer profiles   |
-| `/dashboard/*` | Admin: home, catalog (list/add/edit), categories, cast, users |
-| `/login`       | Authentication (JWT cookies set by the API)                 |
+| Route                | What it serves                                                                   |
+| -------------------- | -------------------------------------------------------------------------------- |
+| `/`                  | Viewer profile picker and profile management                                     |
+| `/web/*`             | Web client: catalog, movies/TV shows, Continue Watching, player & episode routes |
+| `/dashboard/*`       | Admin: overview, catalog, genres, cast, users, viewers, FFmpeg settings          |
+| `/login`, `/register`| Authentication (JWT cookies set by the API)                                      |
 
 ## Backend dependency
 
-This UI does not work without a FloxFlix API. See the [FloxFlix README](https://github.com/elvis-segovia/floxflix) for instructions on running the API, MongoDB and the FFmpeg-backed conversion worker.
+This UI does not work without a FloxFlix API. See the [FloxFlix README](https://github.com/floxflix/floxflix) for instructions on running the API, MongoDB and the FFmpeg-backed conversion worker.
 
 The CORS origin on the API must include the URL where this UI is served (defaults to `http://localhost:5173`).
 
