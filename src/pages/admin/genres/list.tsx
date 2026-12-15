@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { DeleteOutlined, EditOutlined, PlusSquareOutlined, ReloadOutlined } from "@ant-design/icons";
 import { MainBlock, SearchTable } from "../../../components";
-import { Button, message, Modal, Space, Tooltip } from "antd";
+import { Button, Checkbox, message, Modal, Space, Tooltip } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import axios from "axios";
 import dayjs from "dayjs";
@@ -24,6 +24,7 @@ export const GenresList: React.FC = () => {
     const [loading, setLoading] = useState<boolean>(false);
     const [open, setOpen] = useState<boolean>(false);
     const [editingGenre, setEditingGenre] = useState<Genre | null>(null);
+    const [togglingId, setTogglingId] = useState<string | null>(null);
 
     const fetchGenres = useCallback(async () => {
         setLoading(true);
@@ -42,6 +43,39 @@ export const GenresList: React.FC = () => {
             message.error(errorMsg || "Failed to fetch genres");
         } finally {
             setLoading(false);
+        }
+    }, []);
+
+    const handleToggleMain = useCallback(async (record: GenreRow, isMain: boolean) => {
+        const recordId = record.id || record.uuid;
+        setTogglingId(recordId);
+        setDataSource((prev) =>
+            prev.map((item) =>
+                (item.id || item.uuid) === recordId ? { ...item, is_main: isMain } : item
+            )
+        );
+        try {
+            await genreCtrl.updateGenreById(recordId, {
+                genre: record.genre,
+                is_main: isMain,
+            });
+            message.success(
+                isMain
+                    ? `"${record.genre}" added to Web UI carousel`
+                    : `"${record.genre}" removed from Web UI carousel`
+            );
+        } catch (error) {
+            setDataSource((prev) =>
+                prev.map((item) =>
+                    (item.id || item.uuid) === recordId ? { ...item, is_main: !isMain } : item
+                )
+            );
+            const errorMsg = axios.isAxiosError(error)
+                ? error.response?.data?.message
+                : undefined;
+            message.error(errorMsg || `Failed to update "${record.genre}"`);
+        } finally {
+            setTogglingId(null);
         }
     }, []);
 
@@ -101,6 +135,25 @@ export const GenresList: React.FC = () => {
             title: "Genre",
             dataIndex: "genre",
             key: "genre",
+        },
+        {
+            title: "Main",
+            dataIndex: "is_main",
+            key: "is_main",
+            width: 90,
+            align: "center",
+            render: (_: unknown, record: GenreRow) => {
+                const recordId = record.id || record.uuid;
+                return (
+                    <Tooltip title={canUpdate ? "Show in Web UI carousel" : undefined}>
+                        <Checkbox
+                            checked={Boolean(record.is_main)}
+                            disabled={!canUpdate || togglingId === recordId}
+                            onChange={(e) => handleToggleMain(record, e.target.checked)}
+                        />
+                    </Tooltip>
+                );
+            },
         },
         {
             title: "Created",

@@ -45,7 +45,7 @@ export interface PrivilegeModuleDefinition {
     actions: PrivilegeActionDefinition[];
 }
 
-export type RolePresetKey = "viewer" | "member" | "editor" | "admin";
+export type RolePresetKey = "viewer" | "editor" | "admin";
 
 export interface RolePreset {
     key: RolePresetKey;
@@ -57,7 +57,7 @@ export interface RolePreset {
 
 export const ADMIN_WILDCARD: PrivilegeScope = "*";
 
-export const DEFAULT_USER_PRIVILEGES: PrivilegeScope[] = ["catalog:read", "viewer:read"];
+export const DEFAULT_USER_PRIVILEGES: PrivilegeScope[] = ["catalog:read", "viewer:read", "viewer:write", "viewer:update", "viewer:delete"];
 
 const ACTION_LABELS: Record<PrivilegeAction, string> = {
     read: "Read",
@@ -149,8 +149,8 @@ export const DASHBOARD_PRIVILEGES: ConcretePrivilegeScope[] = ALL_PRIVILEGE_SCOP
 
 export const ROLE_PRESETS: RolePreset[] = [
     {
-        key: "member",
-        label: "Member",
+        key: "viewer",
+        label: "Viewer",
         description: "Watch catalog content and manage own viewer profiles",
         role: "viewer",
         privileges: [

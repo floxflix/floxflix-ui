@@ -1,14 +1,14 @@
 import React from 'react';
 import { Navigate } from 'react-router-dom';
-import { IdcardOutlined, TeamOutlined, HomeOutlined, PlayCircleOutlined, SettingOutlined, UserOutlined, VideoCameraOutlined } from '@ant-design/icons';
+import { TeamOutlined, HomeOutlined, PlayCircleOutlined, SettingOutlined, UserOutlined, VideoCameraOutlined } from '@ant-design/icons';
 import { Home } from './pages/admin/home';
 import { CatalogCreate, CatalogList, CatalogView } from './pages/admin/catalog';
 import { GenresList } from './pages/admin/genres';
 import { CastList } from './pages/admin/cast';
 import { UsersCreate, UsersEdit, UsersList } from './pages/admin/users';
-import { ViewersList } from './pages/admin/viewers';
 import { FFmpegSettingsPage } from './pages/admin/settings';
 import { PrivilegeScope } from './utils/privileges';
+import { ViewersList } from './pages/admin/viewers';
 
 export interface AppMenuItem {
     key: string;
@@ -124,16 +124,17 @@ export const menuItems: AppMenuItem[] = [
                 requiredPrivilege: 'users:update',
                 ischild: 'false',
                 show: 'false'
+            },
+            {
+                key: '/dashboard/users/:id/viewers',
+                label: 'Viewers',
+                to: '/dashboard/users/:id/viewers',
+                component: <ViewersList />,
+                requiredPrivilege: 'viewer:read',
+                ischild: 'false',
+                show: 'false'
             }
         ]
-    },
-    {
-        key: '/dashboard/viewers',
-        icon: <IdcardOutlined />,
-        label: 'Viewers',
-        to: '/dashboard/viewers',
-        component: <ViewersList />,
-        requiredPrivilege: 'viewer:read',
     },
     {
         key: '/dashboard/settings',

@@ -5,12 +5,18 @@ export interface Genre {
     id: string;
     uuid: string;
     genre: string;
+    is_main: boolean;
     created_at: string;
     updated_at: string;
 }
 
 export interface GenreRequest {
     genre: string;
+    is_main?: boolean;
+}
+
+export interface ListGenresParams {
+    main?: boolean;
 }
 
 export interface GetGenreResponse {
@@ -30,8 +36,8 @@ export class GenresController {
         this.api = createApiClient();
     }
 
-    async listGenres(): Promise<AxiosResponse<Genre[]>> {
-        return await this.api.get<Genre[]>('/genres');
+    async listGenres(params?: ListGenresParams): Promise<AxiosResponse<Genre[]>> {
+        return await this.api.get<Genre[]>('/genres', { params });
     }
 
     async getGenreById(id: string): Promise<AxiosResponse<GetGenreResponse>> {

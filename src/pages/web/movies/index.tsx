@@ -4,6 +4,8 @@ import {
     CatalogController,
     CatalogItem,
     ContinueWatchingItem,
+    Genre,
+    GenresController,
     WatchProgressController,
 } from "../../../controllers";
 import { useParams } from "react-router-dom";
@@ -11,11 +13,13 @@ import { message, Spin } from "antd";
 import { formatTimestamp, getActiveViewerId, getProgressPercent } from "../../../utils/viewer";
 
 const catalogCtrl = new CatalogController();
+const genreCtrl = new GenresController();
 const watchProgressCtrl = new WatchProgressController();
 
 export const Movies: React.FC = () => {
     const { type } = useParams();
     const [videos, setVideos] = useState<CatalogItem[]>([]);
+    const [mainGenres, setMainGenres] = useState<Genre[]>([]);
     const [continueWatching, setContinueWatching] = useState<ContinueWatchingItem[]>([]);
     const [loading, setLoading] = useState(true);
 
@@ -29,6 +33,11 @@ export const Movies: React.FC = () => {
             .then((res) => (Array.isArray(res.data?.data) ? res.data.data : []))
             .catch(() => []);
 
+        const mainGenresPromise = genreCtrl
+            .listGenres({ main: true })
+            .then((res) => (Array.isArray(res.data) ? res.data : []))
+            .catch(() => []);
+
         const continuePromise = viewerId
             ? watchProgressCtrl
                 .getContinueWatching(viewerId, 20)
@@ -36,10 +45,11 @@ export const Movies: React.FC = () => {
                 .catch(() => [])
             : Promise.resolve<ContinueWatchingItem[]>([]);
 
-        Promise.all([catalogPromise, continuePromise])
-            .then(([catalogItems, cwItems]) => {
+        Promise.all([catalogPromise, mainGenresPromise, continuePromise])
+            .then(([catalogItems, genreItems, cwItems]) => {
                 if (!active) return;
                 setVideos(catalogItems);
+                setMainGenres(genreItems);
                 setContinueWatching(cwItems);
             })
             .finally(() => {
@@ -105,6 +115,22 @@ export const Movies: React.FC = () => {
         [videos]
     );
 
+    const mainGenreRows = useMemo(() => {
+        return mainGenres
+            .map((g) => {
+                const target = g.genre.trim().toLowerCase();
+                const matching = videos.filter((video) =>
+                    video.genre?.some((vg) => vg.trim().toLowerCase() === target)
+                );
+                return {
+                    id: g.id || g.uuid || g.genre,
+                    genre: g.genre,
+                    videos: matching,
+                };
+            })
+            .filter((row) => row.videos.length > 0);
+    }, [mainGenres, videos]);
+
     if (loading) {
         return (
             <div className="stream-loading">
@@ -140,6 +166,9 @@ export const Movies: React.FC = () => {
                 {videos.length > 5 && (
                     <VideoCard videos={trending} title="Trending Now" />
                 )}
+                {mainGenreRows.map((row) => (
+                    <VideoCard key={row.id} videos={row.videos} title={row.genre} />
+                ))}
                 {videos.length > 0 && (
                     <VideoCard videos={videos} title={type === "tvshow" ? "All TV Shows" : "All Movies"} />
                 )}

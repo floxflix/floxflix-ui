@@ -7,7 +7,6 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { WatchProgress, WatchProgressController } from "../../controllers";
 import { refreshSession, SESSION_EXPIRED_EVENT } from "../../controllers/apiClient";
 import {
-    formatTimestamp,
     getActiveViewerId,
     getResumePosition,
     progressKey,
@@ -118,7 +117,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
             return;
         }
 
-        const rawPos = overridePosition !== undefined ? overridePosition : player.currentTime();
+        const rawPos = overridePosition !== undefined ? Math.floor(overridePosition) : Math.floor(player.currentTime());
         if (typeof rawPos !== "number" || !Number.isFinite(rawPos) || rawPos < 0) {
             return;
         }
@@ -145,7 +144,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
             content_uuid: contentUuid,
             season: activeItemRef.current.season,
             episode: activeItemRef.current.episode,
-            position_seconds: Number(rawPos.toFixed(2)),
+            position_seconds: Number(rawPos),
         };
 
         if (useBeacon) {
@@ -245,7 +244,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                                             player.currentTime(resumeTime);
                                         });
                                     }
-                                    player.play?.()?.catch?.(() => {});
+                                    player.play?.()?.catch?.(() => { });
                                 }
                             }
                         })
@@ -282,6 +281,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
             playerRef.current.on('fullscreenchange', function () {
                 setIsFullscreen(playerRef.current.isFullscreen());
+                reportProgress(true);
             });
 
             const sources: PlayerSourceItem[] = Array.isArray(video) ? video : [{
@@ -345,8 +345,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                 syncEpisodeUrl(playlistItem.id);
             });
 
-            // Seek on loadedmetadata (seeking earlier is silently ignored by browsers/HLS)
-            playerRef.current.on('loadedmetadata', function () {
+            playerRef.current.on('play', function () {
                 const key = progressKey(activeItemRef.current.season, activeItemRef.current.episode);
                 if (resumedKeyRef.current === key || startFromBeginningRef.current) {
                     return;
@@ -367,15 +366,15 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
                 if (clampedTarget > 0) {
                     playerRef.current.currentTime(clampedTarget);
-                    lastSavedPosRef.current = clampedTarget;
-                    setResumeNotice(formatTimestamp(saved.position_seconds));
-                    if (resumeTimerRef.current !== null) {
-                        window.clearTimeout(resumeTimerRef.current);
-                    }
-                    resumeTimerRef.current = window.setTimeout(() => {
-                        setResumeNotice(null);
-                        resumeTimerRef.current = null;
-                    }, 8000);
+                    //     lastSavedPosRef.current = clampedTarget;
+                    //     setResumeNotice(formatTimestamp(saved.position_seconds));
+                    //     if (resumeTimerRef.current !== null) {
+                    //         window.clearTimeout(resumeTimerRef.current);
+                    //     }
+                    //     resumeTimerRef.current = window.setTimeout(() => {
+                    //         setResumeNotice(null);
+                    //         resumeTimerRef.current = null;
+                    //     }, 8000);
                 }
             });
 
@@ -476,22 +475,23 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
             });
         }
 
-        const handleVisibilityChange = () => {
-            if (document.visibilityState === "hidden") {
-                reportProgress(true, true);
-            }
-        };
+        // const handleVisibilityChange = () => {
+        //     console.log("handleVisibilityChange")
+        //     if (document.visibilityState === "hidden") {
+        //         reportProgress(true, true);
+        //     }
+        // };
 
-        const handlePageHide = () => {
-            reportProgress(true, true);
-        };
+        // const handlePageHide = () => {
+        //     reportProgress(true, true);
+        // };
 
-        document.addEventListener("visibilitychange", handleVisibilityChange);
-        window.addEventListener("pagehide", handlePageHide);
+        // document.addEventListener("visibilitychange", handleVisibilityChange);
+        // window.addEventListener("pagehide", handlePageHide);
 
         return () => {
-            document.removeEventListener("visibilitychange", handleVisibilityChange);
-            window.removeEventListener("pagehide", handlePageHide);
+            // document.removeEventListener("visibilitychange", handleVisibilityChange);
+            // window.removeEventListener("pagehide", handlePageHide);
             clearResumeNotice();
 
             if (playerRef.current && !playerRef.current.isDisposed?.()) {

@@ -33,7 +33,6 @@ export const MainMenu: React.FC<MainMenuProps> = ({ menuItems }) => {
     const [collapsed, setCollapsed] = useState(false);
     const location = useLocation();
     const [openKeys, setOpenKeys] = useState<string[]>([]);
-    const currentPath = `/${location.pathname.split('/').slice(1, 4).filter(elm => elm).join('/')}`;
     const auth = useAuth();
     const { mode, toggleTheme } = useTheme();
     const {
@@ -41,16 +40,25 @@ export const MainMenu: React.FC<MainMenuProps> = ({ menuItems }) => {
     } = theme.useToken()
 
     const currentKey = useMemo(() => {
-        const currentOpenKey = openKeys.find((key) => currentPath.includes(key));
+        const pathname = location.pathname;
+        const matchesPath = (key: string) =>
+            pathname === key || pathname.startsWith(`${key}/`);
+
+        const collectKeys = (items: MenuItem[] = []): string[] =>
+            items.flatMap((item) => {
+                if (!item || !('key' in item) || item.key == null) return [];
+                if ('children' in item && item.children?.length) {
+                    return collectKeys(item.children);
+                }
+                return [String(item.key)];
+            });
 
         return (
-            currentOpenKey
-                ? (menuItems.find((item: any) => item.key?.toString().includes(currentOpenKey)) as any)
-                    ?.children?.find((child: any) => child.key?.toString().includes(currentPath))
-                    ?.key
-                : menuItems.find((item: any) => item.key?.toString().includes(currentPath))?.key
-        )?.toString() ?? "";
-    }, [currentPath, menuItems, openKeys]);
+            collectKeys(menuItems)
+                .filter(matchesPath)
+                .sort((a, b) => b.length - a.length)[0] ?? ''
+        );
+    }, [location.pathname, menuItems]);
 
     const onSelect: MenuProps['onSelect'] = ({ key }) => {
         if (openKeys.includes(key as string)) return;

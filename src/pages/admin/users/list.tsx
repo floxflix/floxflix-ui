@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { DeleteOutlined, EditOutlined, PlusSquareOutlined, ReloadOutlined, UserOutlined } from "@ant-design/icons";
+import { DeleteOutlined, EditOutlined, PlusSquareOutlined, ReloadOutlined, SmileOutlined, UserOutlined } from "@ant-design/icons";
 import { MainBlock, SearchTable } from "../../../components";
 import { Avatar, Button, message, Modal, Space, Tag, Tooltip } from "antd";
 import type { ColumnsType } from "antd/es/table";
@@ -167,6 +167,15 @@ export const UsersList: React.FC = () => {
                     key: "action",
                     render: (_: unknown, record: UserRow) => (
                         <Space>
+                            <Tooltip title="Viewers">
+                                <Link to={`/dashboard/users/${record.id}/viewers`}>
+                                    <Button
+                                        type="default"
+                                        size="small"
+                                        icon={<SmileOutlined />}
+                                    />
+                                </Link>
+                            </Tooltip>
                             {canUpdate && (
                                 <Tooltip title="Edit">
                                     <Link to={`/dashboard/users/edit/${record.id}`}>

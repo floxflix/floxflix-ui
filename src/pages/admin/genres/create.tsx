@@ -1,4 +1,4 @@
-import { Form, Input, InputRef, Modal, notification } from "antd";
+import { Checkbox, Form, Input, InputRef, Modal, notification } from "antd";
 import React, { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { Genre, GenreRequest, GenresController } from "../../../controllers";
@@ -37,9 +37,13 @@ export const GenreForm: React.FC<ModalFormProps> = ({
         if (!open) return;
 
         if (genre) {
-            form.setFieldsValue({ genre: genre.genre });
+            form.setFieldsValue({
+                genre: genre.genre,
+                is_main: Boolean(genre.is_main),
+            });
         } else {
             form.resetFields();
+            form.setFieldsValue({ is_main: false });
         }
     }, [open, genre, form]);
 
@@ -52,11 +56,14 @@ export const GenreForm: React.FC<ModalFormProps> = ({
         const trimmed = values.genre.trim();
         if (!trimmed) return;
 
+        const isMain = Boolean(values.is_main);
+
         setSubmitting(true);
         try {
             if (isEdit && genre) {
                 const response = await genreCtrl.updateGenreById(genre.id || genre.uuid, {
                     genre: trimmed,
+                    is_main: isMain,
                 });
                 if (response.status === 200) {
                     notification.success({ message: "Genre updated successfully" });
@@ -68,7 +75,7 @@ export const GenreForm: React.FC<ModalFormProps> = ({
                 return;
             }
 
-            const response = await genreCtrl.createGenre({ genre: trimmed });
+            const response = await genreCtrl.createGenre({ genre: trimmed, is_main: isMain });
             if (response.status === 201) {
                 notification.success({ message: "Genre created successfully" });
                 form.resetFields();
@@ -121,6 +128,9 @@ export const GenreForm: React.FC<ModalFormProps> = ({
                 ]}
             >
                 <Input placeholder="Enter genre name" ref={inputRef} />
+            </Form.Item>
+            <Form.Item label="Main" name="is_main" valuePropName="checked">
+                <Checkbox>Show in Web UI carousel</Checkbox>
             </Form.Item>
         </Modal>
     );

@@ -44,6 +44,7 @@ export { GenresController } from './genresController';
 export type {
     Genre,
     GenreRequest,
+    ListGenresParams,
     GetGenreResponse,
     GenreMutationResponse,
 } from './genresController';

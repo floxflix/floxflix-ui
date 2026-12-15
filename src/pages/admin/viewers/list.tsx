@@ -23,7 +23,7 @@ import {
     message,
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
 import dayjs from "dayjs";
 import { MainBlock, SearchTable } from "../../../components";
@@ -63,10 +63,13 @@ export const ViewersList: React.FC = () => {
     const [detailLoading, setDetailLoading] = useState<boolean>(false);
     const [selectedViewer, setSelectedViewer] = useState<Viewer | null>(null);
 
+    const { id } = useParams();
+
     const fetchViewers = useCallback(async () => {
+        if (!id) return;
         setLoading(true);
         try {
-            const response = await viewersCtrl.listViewers();
+            const response = await viewersCtrl.listViewersByUser(id);
             const viewers = Array.isArray(response.data) ? response.data : [];
             setDataSource(
                 viewers.map((item) => ({
@@ -84,7 +87,7 @@ export const ViewersList: React.FC = () => {
         } finally {
             setLoading(false);
         }
-    }, []);
+    }, [id]);
 
     useEffect(() => {
         fetchViewers();

@@ -55,6 +55,10 @@ export class ViewersController {
         return await this.api.get<Viewer[]>('/viewers');
     }
 
+    async listViewersByUser(uuid: string): Promise<AxiosResponse<Viewer[]>> {
+        return await this.api.get<Viewer[]>(`/viewers/user/${uuid}`);
+    }
+
     async getViewer(uuid: string): Promise<AxiosResponse<Viewer>> {
         return await this.api.get<Viewer>(`/viewers/${uuid}`);
     }
