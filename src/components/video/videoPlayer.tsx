@@ -40,6 +40,14 @@ const SAVE_INTERVAL_MS = 15_000;
 const AUTH_REFRESH_COOLDOWN_MS = 10_000;
 const watchProgressCtrl = new WatchProgressController();
 
+// Seconds before the end of an episode to show the Next Episode prompt when
+// the episode carries no explicit next_episode_time (issue #6). Invalid or
+// unset values disable the fallback, preserving the previous behaviour.
+const DEFAULT_NEXT_EPISODE_OFFSET = (() => {
+    const parsed = Number(env.VITE_DEFAULT_NEXT_EPISODE_OFFSET);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+})();
+
 const timeToSeconds = (timeString?: string) => {
     if (timeString) {
         const [hours, minutes, seconds] = timeString.split(':').map(Number);
@@ -406,8 +414,17 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                     }
                 }
 
+                // Explicit per-episode time wins; otherwise fall back to the
+                // configured default offset counted back from the duration.
+                const duration = playerRef.current.duration();
+                const effectiveNextEpisodeOffset = nextEpisodeOffset > 0
+                    ? nextEpisodeOffset
+                    : (DEFAULT_NEXT_EPISODE_OFFSET > 0 && Number.isFinite(duration)
+                        ? Math.max(0, Math.floor(duration) - DEFAULT_NEXT_EPISODE_OFFSET)
+                        : 0);
+
                 // Handle Next Episode button
-                if (!isLastItemRef.current && Math.floor(currentTime) === nextEpisodeOffset && nextEpisodeOffset > 0) {
+                if (!isLastItemRef.current && Math.floor(currentTime) === effectiveNextEpisodeOffset && effectiveNextEpisodeOffset > 0) {
                     if (!nextButtonRef.current) {
                         const nextButton = createButton('Next Episode', () => {
                             reportProgress(true);
@@ -427,7 +444,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                     skipButtonRef.current = null;
                 }
 
-                if (nextButtonRef.current && (currentTime <= nextEpisodeOffset || currentTime >= playerRef.current.duration())) {
+                if (nextButtonRef.current && (currentTime <= effectiveNextEpisodeOffset || currentTime >= playerRef.current.duration())) {
                     playerRef.current.el().removeChild(nextButtonRef.current);
                     nextButtonRef.current = null;
                 }
