@@ -20,20 +20,37 @@ Manage your catalog of movies and TV shows, and give your users a clean, Netflix
 
 ## Screenshots
 
-<!-- TODO: replace the placeholder images in docs/screenshots/ with real screenshots -->
-
-| Web client | Video player |
+| Web client — TV Shows | Web client — Movies |
 | :---: | :---: |
-| ![Web client home](docs/screenshots/web-home.png) | ![Video player with HLS playback](docs/screenshots/player.png) |
+| ![Web client TV shows](docs/screenshots/web/tv-shows.png) | ![Web client movies](docs/screenshots/web/movies.png) |
 
-| Admin dashboard | Catalog management |
+| Admin dashboard | FFmpeg transcoding settings |
 | :---: | :---: |
-| ![Admin dashboard](docs/screenshots/dashboard.svg) | ![Catalog management](docs/screenshots/catalog.png) |
+| ![Admin dashboard](docs/screenshots/admin/home.png) | ![FFmpeg transcoding settings](docs/screenshots/admin/settings.png) |
+
+<details>
+<summary>More admin screenshots (Catalog, Genres, Cast, Users)</summary>
+
+| TV Shows catalog | Movies catalog |
+| :---: | :---: |
+| ![TV shows catalog](docs/screenshots/admin/catalog-tv-shows.png) | ![Movies catalog](docs/screenshots/admin/catalog-movies.png) |
+
+| Genres | Cast |
+| :---: | :---: |
+| ![Genres management](docs/screenshots/admin/genres.png) | ![Cast management](docs/screenshots/admin/cast.png) |
+
+| Users & privileges |
+| :---: |
+| ![Users management](docs/screenshots/admin/users.png) |
+
+</details>
+
+> **Disclaimer:** Screenshots use fictional sample titles and placeholder artwork for illustration only. FloxFlix does not include, host, or distribute any media content — it is a self-hosted interface intended solely for managing and streaming media you legally own.
 
 ## Features
 
 **For viewers** (`/` & `/web/*`)
-- 🍿 Netflix-style browsing for movies and TV series
+- 🍿 Netflix-style browsing for movies and TV series with configurable main-genre carousels
 - ⏱️ Continue Watching row with progress bars, automatic playback resume (with "Start over"), and episode watched badges
 - ▶️ Authenticated HLS streaming with [video.js](https://videojs.com/) (cookie auth with automatic 401 session refresh) and episode playlists
 - ⏭️ "Next episode" prompt near the end of an episode, with configurable offset
@@ -44,8 +61,8 @@ Manage your catalog of movies and TV shows, and give your users a clean, Netflix
 - 📊 Operations dashboard with KPI cards, live conversion queue controls (worker start & cleanup), active FFmpeg profile summary, and recent catalog activity
 - 🎞️ Full catalog management: movies, TV shows, and episodes (add / edit / delete / list) with an ingested-files deduplication ledger
 - ⚙️ FFmpeg transcoding settings with 6 hardware presets (Raspberry Pi, Low-Spec NAS, Smart TV, VAAPI, NVENC, Apple Silicon), stream-copy & ABR ladder controls, HLS options, and live command preview
-- 🗂️ Genres, cast, viewer profiles, and user administration
-- 🛡️ Scoped `module:action` privileges (`catalog`, `viewer`, `genres`, `cast`, `users`, `queue`, `settings`) with Member / Editor / Admin role presets
+- 🗂️ Genres (with main-carousel toggles), cast, user administration, and per-user viewer profile management
+- 🛡️ Scoped `module:action` privileges (`catalog`, `viewer`, `genres`, `cast`, `users`, `queue`, `settings`) with Viewer / Editor / Admin role presets
 - 🔐 JWT cookie authentication with automatic session refresh backed by the FloxFlix API
 - 🌗 Ant Design 5 theming
 

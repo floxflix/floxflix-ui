@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- **Documentation & screenshots**: Replaced placeholder screenshot images in `docs/screenshots/` with web client and admin dashboard captures using original sample titles and artwork; refreshed `README.md`, `CHANGELOG.md`, and `issues.md`.
+
+## [1.1.2] - 2026-12-15
+
+### Added
+- **Main genre carousels** (`GenresController`, `GenresList`, `GenreForm`, `src/pages/web/movies/index.tsx`): Added `is_main` support to genre creation/editing, an inline "Main" toggle checkbox in the admin genres table, and dynamic main-genre carousel rows in the web client.
+- **Per-user viewer management** (`/dashboard/users/:id/viewers`, `UsersList`, `ViewersList`, `ViewersController.listViewersByUser`): Scoped admin viewer management under each user's row actions so admins can manage profiles per user account.
+
+### Changed
+- **Role presets & default privileges** (`src/utils/privileges.ts`): Replaced the `Member` preset with `Viewer` (`Viewer` / `Editor` / `Admin`) and expanded `DEFAULT_USER_PRIVILEGES` to include full viewer profile management (`viewer:read`, `viewer:write`, `viewer:update`, `viewer:delete`) alongside `catalog:read`.
+- **Playback resume & progress reporting** (`src/components/video/videoPlayer.tsx`): Moved automatic resume seeking to the `play` event, floored reported `position_seconds` to whole seconds, and reported progress on fullscreen changes.
+- **Admin sidebar route highlighting** (`src/components/menu/index.tsx`): Matched the longest active menu path prefix so nested routes highlight the expected navigation item.
+
 ## [1.1.1] - 2026-12-07
 
 ### Added

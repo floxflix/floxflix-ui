@@ -1,7 +1,7 @@
 # Draft issues — floxflix-ui
 
 Ready to paste into GitHub. Bugs follow `.github/ISSUE_TEMPLATE/bug_report.yml`, features follow `feature_request.yml`.
-Originally drafted against `f360920`; status audited against `v1.1.1` (`73d6bee`).
+Originally drafted against `f360920`; status audited against `v1.1.2` (`aa6a3e1`).
 
 ### Resolved since `f360920`
 - **#1 [Bug]: Playing an episode shows "Video not available"** — Fixed: `src/pages/web/player/index.tsx` now fetches catalog details and season episodes in separate effects.
@@ -59,7 +59,7 @@ The README advertises a configurable next-episode offset, and the variable is pr
 **Area:** Docker / deployment
 
 **What problem does this solve?**
-There is no `.github/workflows/` at all, so nothing verifies a pull request. `CONTRIBUTING.md` asks contributors to run `npm run lint` and `npm run build`, but a PR that breaks either can still be merged.
+`.github/workflows/` currently only has a tag-triggered release workflow (`release.yml`), so nothing verifies pull requests or pushes to `main`. `CONTRIBUTING.md` asks contributors to run `npm run lint` and `npm run build`, but a PR that breaks either can still be merged.
 
 **Proposed solution**
 A workflow on `push` and `pull_request` that runs `npm ci`, `npm run lint`, `tsc --noEmit` and `npm run build` on Node 22 (matching the Dockerfile). A second job building the Docker image on pushes to `main` would catch Dockerfile drift too.
