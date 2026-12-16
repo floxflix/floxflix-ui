@@ -423,8 +423,10 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                         ? Math.max(0, Math.floor(duration) - DEFAULT_NEXT_EPISODE_OFFSET)
                         : 0);
 
-                // Handle Next Episode button
-                if (!isLastItemRef.current && Math.floor(currentTime) === effectiveNextEpisodeOffset && effectiveNextEpisodeOffset > 0) {
+                // Handle Next Episode button. Use >= rather than equality:
+                // timeupdate can skip the exact second (seek, buffering, or
+                // a long frame), which would otherwise miss the prompt.
+                if (!isLastItemRef.current && effectiveNextEpisodeOffset > 0 && currentTime >= effectiveNextEpisodeOffset && currentTime < duration) {
                     if (!nextButtonRef.current) {
                         const nextButton = createButton('Next Episode', () => {
                             reportProgress(true);
@@ -444,7 +446,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                     skipButtonRef.current = null;
                 }
 
-                if (nextButtonRef.current && (currentTime <= effectiveNextEpisodeOffset || currentTime >= playerRef.current.duration())) {
+                if (nextButtonRef.current && (currentTime < effectiveNextEpisodeOffset || currentTime >= duration)) {
                     playerRef.current.el().removeChild(nextButtonRef.current);
                     nextButtonRef.current = null;
                 }
